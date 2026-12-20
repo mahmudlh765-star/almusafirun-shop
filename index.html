@@ -598,6 +598,13 @@
   <script>
     const CLOUD_CFG = {
       enabled: true,
+      cloudinary: {
+        enabled: true,
+        cloudName: 't3dbgb52',
+        uploadPreset: 'almusafirun_preset',
+        folder: 'almusafirun',
+        fallbackToSupabaseStorage: true
+      },
       supabaseUrl: 'https://qypoahnunsuksjytdqx.supabase.co',
       supabaseAnonKey: 'sb_publishable_JUpXixmSjuOZ7H8bdAmBow_SA8Ab_rY',
       mediaBucket: 'almusafirun-media'
@@ -658,10 +665,37 @@
     const openModal = id => { if (id === 'admin-modal') { openAdminPage(); return; } document.getElementById(id).classList.remove('hidden'); };
     const closeModal = id => { if (id === 'admin-modal') { closeAdminPage(); return; } document.getElementById(id).classList.add('hidden'); };
 
+    async function uploadToCloudinary(dataUrl, blob) {
+      const c = CLOUD_CFG.cloudinary;
+      if (!c || !c.enabled || !c.cloudName || !c.uploadPreset) return null;
+      const isVideo = (blob && blob.type && blob.type.startsWith('video/')) || dataUrl.startsWith('data:video/');
+      const resourceType = isVideo ? 'video' : 'image';
+      const fd = new FormData();
+      fd.append('file', blob || dataUrl);
+      fd.append('upload_preset', c.uploadPreset);
+      if (c.folder) fd.append('folder', c.folder);
+      const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(c.cloudName)}/${resourceType}/upload`;
+      const res = await fetch(endpoint, { method: 'POST', body: fd });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.secure_url) {
+        throw new Error(json.error?.message || `Cloudinary আপলোড ব্যর্থ (${res.status})`);
+      }
+      return json.secure_url;
+    }
+
     async function uploadMediaIfCloud(dataUrl) {
       if (!CLOUD_CFG.enabled || !dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
       const res = await fetch(dataUrl);
       const blob = await res.blob();
+
+      if (CLOUD_CFG.cloudinary && CLOUD_CFG.cloudinary.enabled) {
+        try {
+          return await uploadToCloudinary(dataUrl, blob);
+        } catch (err) {
+          if (!CLOUD_CFG.cloudinary.fallbackToSupabaseStorage) throw err;
+        }
+      }
+
       const ext = (blob.type && blob.type.split('/')[1]) || 'bin';
       const path = `uploads/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
       const endpoint = `${CLOUD_CFG.supabaseUrl}/storage/v1/object/${CLOUD_CFG.mediaBucket}/${path}`;
@@ -811,7 +845,7 @@
       document.getElementById('auth-brand-title').innerHTML=(s.logo?`<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />`:'🕌 ')+esc(s.name||'আল মুসাফিরুন');
       document.getElementById('secret-logo').innerHTML=s.logo?`<img src="${s.logo}" alt="Logo" />`:'ম';
       const cCard=document.getElementById('cloud-status-card');
-      if(cCard) cCard.innerHTML = CLOUD_CFG.enabled ? '<b>☁️ ক্লাউড মোড: সক্রিয়</b><br/>Supabase DB + Storage যুক্ত আছে।' : '<b>💾 লোকাল মোড: চালু</b><br/>হাজার ইউজারের জন্য <code>CLOUD_CFG.enabled = true</code> করুন।';
+      if(cCard) cCard.innerHTML = CLOUD_CFG.enabled ? `<b>☁️ ক্লাউড মোড: সক্রিয়</b><br/>Cloudinary (${esc(CLOUD_CFG.cloudinary.cloudName)}) + Supabase যুক্ত আছে।` : '<b>💾 লোকাল মোড: চালু</b><br/>হাজার ইউজারের জন্য <code>CLOUD_CFG.enabled = true</code> করুন।';
     }
 
     const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
@@ -884,6 +918,7 @@
       ADMIN_AUTHED = true; ADMIN_OTP_PENDING = false; sessionStorage.setItem('adminAuthOk', '1'); sessionStorage.setItem('adminOtpExp', String(Date.now() + 30 * 60 * 1000));
       if (err) err.textContent = ''; syncAdminModalUI(); renderAdminTab('rentals');
     }
+
     function logoutAdmin() { ADMIN_AUTHED = false; ADMIN_OTP_PENDING = false; sessionStorage.removeItem('adminAuthOk'); sessionStorage.removeItem('adminOtpExp'); ['admin-pin-inp','admin-otp-inp'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); const tabEl = document.getElementById('admin-tab-content'); if (tabEl) tabEl.innerHTML = ''; syncAdminModalUI(); }
 
     function handleLogin(e){ e.preventDefault(); const k=document.getElementById('login-key').value.trim().toLowerCase(),p=document.getElementById('login-pass').value; const u=DB.users.find(x=>(x.phone.toLowerCase()===k||x.email.toLowerCase()===k)&&x.pass===p); if(!u)return alert('তথ্য সঠিক নয়।'); if(u.status==='BANNED')return alert('অ্যাকাউন্টটি বাতিল/ব্যান করা হয়েছে।'); DB.user=u; save(); initApp(); }
@@ -983,6 +1018,7 @@
         return `<div class="card"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-body">${esc(p.text)}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`;
       }).join('');
     }
+
     function toggleLike(id){ const p=DB.posts.find(x=>x.id===id); if(!p)return; p.liked=!p.liked; p.likes=(p.likes||0)+(p.liked?1:-1); save(); renderFeed(); }
     function toggleCommentBox(id){ OPEN_CMTS[id]=!OPEN_CMTS[id]; renderFeed(); }
     function addComment(id){ const inp=document.getElementById('cmt-inp-'+id),t=inp.value.trim(); if(!t)return; const p=DB.posts.find(x=>x.id===id); if(!p)return; p.comments=p.comments||[]; p.comments.push({by:DB.user.name,text:t,at:new Date().toLocaleTimeString()}); OPEN_CMTS[id]=true; save(); renderFeed(); }
