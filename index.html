@@ -499,6 +499,7 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-ed-av').click()">📷 প্রোফাইল ছবি বদলান</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="clearProfilePhoto('av')">বাদ</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="logout()">লগআউট</button>
               </div>
             </div>
 
@@ -1234,6 +1235,36 @@ function renderModernAdminPosts() {
       </div>
     </div>
   `).join('');
+}
+    function userLogout() {
+  if (!confirm('আপনি কি লগআউট করতে চান?')) return;
+
+  // সাধারণ ইউজার সেশন/ডেটা ক্লিয়ার (আপনার ফাইলে থাকা কী অনুযায়ী মিলিয়ে নিন)
+  sessionStorage.removeItem('currentUser');
+  sessionStorage.removeItem('loggedInUser');
+  sessionStorage.removeItem('adminAuthOk');
+  localStorage.removeItem('currentUser');
+  localStorage.removeItem('loggedInUser');
+
+  if (window.DB) {
+    DB.user = null;
+    DB.currentUser = null;
+    if (typeof save === 'function') save();
+  }
+
+  if (typeof closeModernAdmin === 'function') closeModernAdmin();
+  if (typeof logout === 'function') {
+    logout();
+    return;
+  }
+
+  // ফলব্যাক: লগইন স্ক্রিন দেখানো বা পেজ রিলোড
+  const authScreen = document.getElementById('auth-screen') || document.querySelector('.auth-screen');
+  if (authScreen) {
+    authScreen.classList.remove('hidden');
+  } else {
+    location.reload();
+  }
 }
     initApp();
   </script>
