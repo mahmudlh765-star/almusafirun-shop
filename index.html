@@ -156,6 +156,11 @@
     .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface); box-shadow: var(--shadow); }
     .kpi b { font-size: 1.25rem; color: var(--primary); display: block; margin-top: 3px; }
 
+    .adm-tab-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .adm-tab-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .adm-search-inp { width: 220px; max-width: 100%; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.84rem; background: var(--surface-2); }
+    .adm-search-inp:focus { outline: none; border-color: var(--primary); background: #fff; }
+
     .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 250; overflow-y: auto; }
     .modal-card { width: 100%; max-width: 720px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-lg); overflow: hidden; max-height: 92vh; display: flex; flex-direction: column; }
     .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #0f172a; color: #fff; gap: 8px; }
@@ -163,7 +168,6 @@
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 
-    /* Screenshot-friendly Receipt Card */
     .receipt-card { background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 34%); border: 2px solid #0f766e; border-radius: 18px; padding: 20px; color: var(--ink); }
     .receipt-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 2px dashed #cbd5e1; padding-bottom: 14px; margin-bottom: 14px; }
     .receipt-brand { font-size: 1.25rem; font-weight: 900; color: var(--primary); }
@@ -565,7 +569,6 @@
       </aside>
 
       <div>
-        <div id="admin-kpi-grid" class="kpi-grid"></div>
         <div class="admin-main-card">
           <div id="admin-tab-content"></div>
         </div>
@@ -1583,7 +1586,7 @@
       p.reviews = p.reviews || [];
       p.reviews.unshift({ by: DB.user.name, phone: DB.user.phone, rating, note, at: new Date().toLocaleDateString() });
       save();
-      pushNotif(p.ownerPhone || '01711111111', '⭐ নতুন পণ্য রিভিউ', `${p.name}-এ ${DB.user.name} ★${rating} রিভিউ দিয়েছেন`, 'shop');
+      pushNotif(p.ownerPhone || '01711111111', '⭐ নতুন পণ্য রিভিউ', `${p.name}-এ ${DB.user.name} ★${rating} রিভিউ দিয়েছেন`, 'shop');
       openProductDetail(id);
       renderShop();
     }
@@ -1826,6 +1829,7 @@
       else if (imgUrl) { if (vidEl) { vidEl.pause(); vidEl.src = ''; vidEl.style.display = 'none'; } if (imgEl) { imgEl.src = imgUrl; imgEl.style.display = 'block'; } if (lblEl) lblEl.textContent = '🖼️ ' + (name || 'ছবি'); }
       else { if (vidEl) { vidEl.pause(); vidEl.src = ''; vidEl.style.display = 'none'; } if (imgEl) { imgEl.src = ''; imgEl.style.display = 'none'; } if (lblEl) lblEl.textContent = 'কোনো ছবি/ভিডিও নির্বাচন করা হয়নি'; }
     }
+
     function onAdmProdMediaPicked(e) { readMediaFile(e, m => { DRAFT.admProdImg = m.kind === 'image' ? m.url : ''; DRAFT.admProdVideo = m.kind === 'video' ? m.url : ''; DRAFT.admProdName = m.name; renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', DRAFT.admProdImg, DRAFT.admProdVideo, DRAFT.admProdName); }); }
     function clearAdmProdPhoto() { DRAFT.admProdImg = ''; DRAFT.admProdVideo = ''; DRAFT.admProdName = ''; ['f-adm-p-gallery', 'f-adm-p-photo-cam', 'f-adm-p-video-cam'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', '', '', ''); }
     function onFndMediaPicked(e) { readMediaFile(e, m => { DRAFT.fndImg = m.kind === 'image' ? m.url : ''; DRAFT.fndVideo = m.kind === 'video' ? m.url : ''; DRAFT.fndName = m.name; const box = document.getElementById('adm-fnd-preview-box'); if (box) box.classList.remove('hidden'); renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', DRAFT.fndImg, DRAFT.fndVideo, DRAFT.fndName); }); }
@@ -1836,33 +1840,76 @@
     function deleteAdminProduct(id) { if (!confirm('এই পণ্যটি ডিলিট করতে চান?')) return; DB.products = DB.products.filter(x => x.id !== id); DB.cart = DB.cart.filter(x => x.id !== id); save(); renderShop(); renderAdminTab('personal'); }
     function editAdminPost(id) { const p = DB.posts.find(x => x.id === id); if (!p) return; const nextText = prompt('পোস্টের নতুন লেখা:', p.text || ''); if (nextText === null) return; p.text = nextText.trim(); save(); renderFeed(); renderAdminTab('posts'); }
 
+    function filterAdminTab(inputId, tab) {
+      const inp = document.getElementById(inputId);
+      const caret = inp ? inp.selectionStart : null;
+      renderAdminTab(tab);
+      const nextInp = document.getElementById(inputId);
+      if (nextInp) {
+        nextInp.focus();
+        if (typeof caret === 'number') {
+          try { nextInp.setSelectionRange(caret, caret); } catch {}
+        }
+      }
+    }
+
     function renderAdminTab(tab) {
       ACTIVE_ADMIN_TAB = tab;
-      renderAdminKPIs();
       const box = document.getElementById('admin-tab-content');
       document.querySelectorAll('.admin-nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
 
       if (tab === 'rentals') {
-        box.innerHTML = '<h3 style="margin-bottom:12px;">রেন্টাল দোকান ব্যবস্থাপনা</h3>' + DB.users.filter(u => u.role === 'vendor').map(v => {
+        const q = (document.getElementById('adm-rental-q')?.value || '').trim().toLowerCase();
+        const vendors = DB.users.filter(u => u.role === 'vendor');
+        const filtered = vendors.filter(v => !q || (v.shop || '').toLowerCase().includes(q) || (v.name || '').toLowerCase().includes(q) || (v.phone || '').toLowerCase().includes(q));
+        box.innerHTML = `
+          <div class="adm-tab-head">
+            <h3>রেন্টাল দোকান ব্যবস্থাপনা</h3>
+            <div class="adm-tab-tools">
+              <input class="adm-search-inp" id="adm-rental-q" value="${esc(q)}" placeholder="দোকান বা নম্বর খুঁজুন..." oninput="filterAdminTab('adm-rental-q','rentals')" />
+              <span class="pill pill-biz">মোট: ${filtered.length}${q ? `/${vendors.length}` : ''}</span>
+            </div>
+          </div>
+        ` + (filtered.length ? filtered.map(v => {
           const d = Math.ceil(((v.rentUntil || 0) - Date.now()) / 864e5);
           const statusPill = !v.vendorApproved ? '<span class="pill pill-ord">অনুমোদন পেন্ডিং</span>' : (v.isFreeRent || d > 0 ? `<span class="pill pill-ok">${v.isFreeRent ? 'ফ্রি দোকান' : `মেয়াদ বাকি ${d} দিন`}</span>` : '<span class="pill pill-ban">মেয়াদ শেষ</span>');
           return `<div class="box-row"><strong>${esc(v.shop || v.name)}</strong> • ${esc(v.phone)}<br/>${statusPill}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">${!v.vendorApproved ? `<button class="btn btn-green btn-sm" onclick="approveVendorShop('${v.phone}',30)">✓ অনুমোদন ও ৩০ দিন</button>` : `<button class="btn btn-danger btn-sm" onclick="revokeVendorShop('${v.phone}')">✕ স্থগিত</button>`}<button class="btn btn-sm" onclick="extendRent('${v.phone}',30)">+৩০ দিন রেন্ট</button><button class="btn btn-ghost btn-sm" onclick="toggleFreeRent('${v.phone}')">${v.isFreeRent ? 'পেইড করুন' : 'ফ্রি দিন'}</button><button class="btn btn-ghost btn-sm" onclick="openRentContractDoc('${v.phone}')">📄 চুক্তি/রশিদ</button></div></div>`;
-        }).join('');
+        }).join('') : '<div style="color:var(--muted);">কোনো রেন্টাল দোকান পাওয়া যায়নি।</div>');
       } else if (tab === 'renewals') {
         box.innerHTML = '<h3 style="margin-bottom:12px;">রেনুয়াল রিকোয়েস্ট</h3>' + (DB.renewals.length ? DB.renewals.map(r => `<div class="box-row"><strong>${esc(r.id)} • ${esc(r.shop)}</strong> <span class="pill ${r.status === 'Approved' ? 'pill-ok' : 'pill-ord'}">${esc(r.status)}</span><div style="font-size:.83rem;color:var(--muted);margin:4px 0;">+${r.days} দিন • ${fmt(r.amount)} • TxID: ${esc(r.txid || 'নেই')} • ${esc(r.at)}</div>${r.status === 'Pending' ? `<button class="btn btn-green btn-sm" onclick="approveRenewal('${r.id}')">কনফার্ম ও মেয়াদ বাড়ান</button>` : ''}</div>`).join('') : '<div style="color:var(--muted);">কোনো রেনুয়াল রিকোয়েস্ট নেই।</div>');
       } else if (tab === 'personal_orders') {
         const list = DB.orders.filter(o => o.sellerPhone === '01711111111');
         box.innerHTML = '<h3 style="margin-bottom:12px;">পার্সোনাল শপ অর্ডার</h3>' + (list.length ? list.map(o => `<div class="box-row"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><strong>${esc(o.id)}</strong><div><span class="pill ${o.paid ? 'pill-ok' : 'pill-ord'}">${o.paid ? 'Paid ✓' : 'Unpaid'}</span> <span class="pill pill-ord">${esc(o.stage)}</span></div></div><div style="font-size:.83rem;color:var(--muted);margin:4px 0;">ক্রেতা: <b>${esc(o.buyerName)}</b> (${esc(o.buyerPhone)}) • ${fmt(o.total)} • TxID: ${esc(o.txid || 'নেই')} • কুরিয়ার: ${esc(o.courier || 'নেই')} • ট্র্যাকিং: ${esc(o.tracking || 'নেই')}</div>${o.proofImg ? `<img class="proof-img" src="${o.proofImg}" alt="Proof" />` : ''}${renderShippingControls(o)}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">${!o.paid ? `<button class="btn btn-green btn-sm" onclick="confirmOrderPayment('${o.id}')">✓ পেমেন্ট কনফার্ম</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="openInvoiceDoc('${o.id}')">🧾 রশিদ</button></div></div>`).join('') : '<div style="color:var(--muted);">পার্সোনাল শপের অর্ডার নেই।</div>');
       } else if (tab === 'donations') {
-        box.innerHTML = '<h3 style="margin-bottom:12px;">ডোনেশন লগ (ভেরিফিকেশনসহ)</h3>' + (DB.donations.length ? DB.donations.map(d => {
+        const q = (document.getElementById('adm-don-q')?.value || '').trim().toLowerCase();
+        const filtered = DB.donations.filter(d => !q || (d.id || '').toLowerCase().includes(q) || (d.donorName || '').toLowerCase().includes(q) || (d.donorPhone || '').toLowerCase().includes(q) || (d.txid || '').toLowerCase().includes(q) || (d.method || '').toLowerCase().includes(q));
+        box.innerHTML = `
+          <div class="adm-tab-head">
+            <h3>ডোনেশন লগ (ভেরিফিকেশনসহ)</h3>
+            <div class="adm-tab-tools">
+              <input class="adm-search-inp" id="adm-don-q" value="${esc(q)}" placeholder="দাতা, TxID বা আইডি খুঁজুন..." oninput="filterAdminTab('adm-don-q','donations')" />
+              <span class="pill pill-fnd">মোট: ${filtered.length}${q ? `/${DB.donations.length}` : ''}</span>
+            </div>
+          </div>
+        ` + (filtered.length ? filtered.map(d => {
           const ok = d.status === 'Verified';
           return `<div class="box-row"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><strong>${esc(d.id)} • ${esc(d.donorName)}</strong> <span class="pill ${ok ? 'pill-ok' : 'pill-ord'}">${ok ? 'Verified ✓' : 'Pending'}</span></div><div style="font-size:.83rem;color:var(--muted);margin:4px 0;">${fmt(d.amount)} • ${esc(d.method)} • TxID: <b>${esc(d.txid || 'নেই')}</b> • ${esc(d.at)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${!ok ? `<button class="btn btn-green btn-sm" onclick="verifyDonation('${d.id}')">✓ পেমেন্ট কনফার্ম</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="openDonationReceipt('${d.id}')">🧾 রশিদ</button></div></div>`;
         }).join('') : '<div style="color:var(--muted);">কোনো ডোনেশন নেই।</div>');
       } else if (tab === 'users') {
-        box.innerHTML = '<h3 style="margin-bottom:12px;">সদস্য তালিকা</h3>' + DB.users.map(u => {
+        const q = (document.getElementById('adm-user-q')?.value || '').trim().toLowerCase();
+        const filtered = DB.users.filter(u => !q || (u.name || '').toLowerCase().includes(q) || (u.phone || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q) || (u.role || '').toLowerCase().includes(q));
+        box.innerHTML = `
+          <div class="adm-tab-head">
+            <h3>সদস্য তালিকা</h3>
+            <div class="adm-tab-tools">
+              <input class="adm-search-inp" id="adm-user-q" value="${esc(q)}" placeholder="নাম বা নম্বর খুঁজুন..." oninput="filterAdminTab('adm-user-q','users')" />
+              <span class="pill pill-biz">মোট: ${filtered.length}${q ? `/${DB.users.length}` : ''}</span>
+            </div>
+          </div>
+        ` + (filtered.length ? filtered.map(u => {
           const g = u.gps ? ` • <a href="https://maps.google.com/?q=${u.gps.lat},${u.gps.lng}" target="_blank">GPS ম্যাপ</a>` : '';
           return `<div class="box-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><strong>${esc(u.name)}</strong> (${u.role === 'vendor' ? 'উদ্যোক্তা' : 'সাধারণ'}) • ${esc(u.phone)}${g}</div><button class="btn btn-sm ${u.status === 'BANNED' ? 'btn-green' : 'btn-danger'}" onclick="banUser('${u.phone}')">${u.status === 'BANNED' ? 'সক্রিয়' : 'বাতিল/ব্যান'}</button></div>`;
-        }).join('');
+        }).join('') : '<div style="color:var(--muted);">কোনো সদস্য পাওয়া যায়নি।</div>');
       } else if (tab === 'posts') {
         DRAFT.fndImg = ''; DRAFT.fndVideo = ''; DRAFT.fndName = '';
         const q = (document.getElementById('adm-post-q')?.value || '').trim().toLowerCase();
