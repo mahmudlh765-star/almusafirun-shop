@@ -804,7 +804,17 @@
       const sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0),total=sub+fee;
       DB.cart.forEach(item=>{const pr=DB.products.find(x=>x.id===item.id);if(pr)pr.stock=Math.max(0,pr.stock-item.qty);});
       const ord={id:'INV-'+Math.floor(100000+Math.random()*900000),buyerPhone:DB.user.phone,buyerName:DB.user.name,address:addr,pay,txid,paid:false,paidAt:'',sellerPhone:first.ownerPhone,sellerName:first.vendor,sellerPay:`${sellerUser.payType||'বিকাশ'} (${sellerUser.payAcc||'01711111111'})`,items:DB.cart.map(x=>({id:x.id,name:x.name,price:x.price,qty:x.qty})),subtotal:sub,fee,total,stage:'Pending',courier:'',tracking:'',proofImg:'',received:false,buyerStatusNote:'',review:null,at:new Date().toLocaleString()};
+      const orderItemsText = DB.cart.map(x => `${x.name} x${x.qty}`).join(', ');
       DB.orders.unshift(ord); DB.cart=[]; document.getElementById('pay-txid').value=''; save(); renderShop(); renderOrders(); renderProfileTracking(); switchView('orders'); alert(`চালান: ${ord.id}`);
+      sendOrderToSheet({
+  id: ord.id,
+  name: ord.buyerName,
+  phone: ord.buyerPhone,
+  address: ord.address,
+  items: orderItemsText,
+  total: total,
+  note: `${pay}${txid ? ' | TxID: ' + txid : ''}`
+});
     }
 
     function confirmOrderPayment(oid){ const o=DB.orders.find(x=>x.id===oid); if(!o)return; o.paid=true; o.paidAt=new Date().toLocaleString(); if(o.stage==='Pending')o.stage='Confirmed'; save(); renderOrders(); renderProfileTracking(); if(ADMIN_AUTHED)renderAdminTab('personal_orders'); alert('পেমেন্ট কনফার্ম হয়েছে।'); }
