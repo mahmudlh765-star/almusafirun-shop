@@ -29,6 +29,7 @@
     .inp:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
     .btn { border: none; border-radius: 9px; padding: 9px 14px; font-weight: 700; font-size: 0.86rem; cursor: pointer; background: var(--primary); color: #fff; }
     .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-block { width: 100%; padding: 12px; font-size: 1rem; }
     .btn-green { background: #16a34a; color: #fff; }
     .btn-accent { background: var(--accent); color: #fff; }
@@ -332,7 +333,7 @@
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-camera').click()">📷 ছবি</button>
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-video-cam').click()">🎥 ভিডিও</button>
               </div>
-              <button class="btn btn-sm" onclick="addPost()">পোস্ট করুন</button>
+              <button type="button" class="btn btn-sm" id="post-submit-btn" onclick="addPost()">পোস্ট করুন</button>
             </div>
           </div>
           <div id="feed-list"></div>
@@ -600,7 +601,7 @@
       supabaseUrl: 'https://qypoahnunsuksjytdqx.supabase.co',
       supabaseAnonKey: 'sb_publishable_JUpXixmSjuOZ7H8bdAmBow_SA8Ab_rY',
       mediaBucket: 'almusafirun-media'
-    }; //[cite: 12]
+    };
 
     const KEY = 'almusafirun_complete_ecommerce_v10';
     const STAGES = ['Pending','Confirmed','Packed','Shipped','Delivered'];
@@ -674,13 +675,16 @@
         },
         body: blob
       });
-      if (!up.ok) return dataUrl;
+      if (!up.ok) {
+        const errTxt = await up.text().catch(() => '');
+        throw new Error(`Storage আপলোড ব্যর্থ (${up.status}): ${errTxt || 'Policy চেক করুন'}`);
+      }
       return `${CLOUD_CFG.supabaseUrl}/storage/v1/object/public/${CLOUD_CFG.mediaBucket}/${path}`;
     }
 
     async function syncPostToSupabase(post) {
       if (!CLOUD_CFG.enabled) return;
-      await fetch(`${CLOUD_CFG.supabaseUrl}/rest/v1/posts`, {
+      const res = await fetch(`${CLOUD_CFG.supabaseUrl}/rest/v1/posts`, {
         method: 'POST',
         headers: {
           'apikey': CLOUD_CFG.supabaseAnonKey,
@@ -689,10 +693,18 @@
           'Prefer': 'return=minimal'
         },
         body: JSON.stringify({
-          author: post.author, role: post.role, is_foundation: !!post.isFoundation,
-          text: post.text || '', img_url: post.img || '', video_url: post.video || ''
+          author: post.author,
+          role: post.role,
+          is_foundation: !!post.isFoundation,
+          text: post.text || '',
+          img_url: post.img || '',
+          video_url: post.video || ''
         })
-      }).catch(()=>{});
+      });
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        throw new Error(`posts টেবিলে সেভ ব্যর্থ (${res.status}): ${errTxt || 'RLS Policy চেক করুন'}`);
+      }
     }
 
     async function pullPostsFromSupabase() {
@@ -921,15 +933,40 @@
     }
 
     async function addPost(){
-      const t=document.getElementById('post-text').value.trim();
-      if(!t&&!DRAFT.postImg&&!DRAFT.postVideo)return alert('লেখা, ছবি বা ভিডিও দিন।');
-      const imgUrl = DRAFT.postImg ? await uploadMediaIfCloud(DRAFT.postImg) : '';
-      const vidUrl = DRAFT.postVideo ? await uploadMediaIfCloud(DRAFT.postVideo) : '';
-      const post = {id:Date.now(),author:DB.user.name,avatar:DB.user.avatar||'',role:DB.user.role,isFoundation:false,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
-      DB.posts.unshift(post);
-      if(!CLOUD_CFG.enabled && !save()){ DB.posts.shift(); return; }
-      await syncPostToSupabase(post);
-      document.getElementById('post-text').value=''; clearPostPhoto(); renderFeed();
+      const t = document.getElementById('post-text').value.trim();
+      if(!t && !DRAFT.postImg && !DRAFT.postVideo) return alert('লেখা, ছবি বা ভিডিও দিন।');
+      const btn = document.getElementById('post-submit-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'আপলোড হচ্ছে...'; }
+      try {
+        const imgUrl = DRAFT.postImg ? await uploadMediaIfCloud(DRAFT.postImg) : '';
+        const vidUrl = DRAFT.postVideo ? await uploadMediaIfCloud(DRAFT.postVideo) : '';
+        const post = {
+          id: Date.now(),
+          author: DB.user.name,
+          avatar: DB.user.avatar || '',
+          role: DB.user.role,
+          isFoundation: false,
+          text: t,
+          img: imgUrl,
+          video: vidUrl,
+          likes: 0, liked: false, shares: 0, donatedTotal: 0, comments: []
+        };
+        DB.posts.unshift(post);
+        if (CLOUD_CFG.enabled) {
+          await syncPostToSupabase(post);
+          await pullPostsFromSupabase();
+        } else if (!save()) {
+          DB.posts.shift();
+          return;
+        }
+        document.getElementById('post-text').value = '';
+        clearPostPhoto();
+        renderFeed();
+      } catch (err) {
+        alert(err.message || 'পোস্ট করতে সমস্যা হয়েছে।');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'পোস্ট করুন'; }
+      }
     }
 
     function loadMorePosts(){ POST_LIMIT += 15; renderFeed(); }
@@ -958,11 +995,15 @@
       const u=DB.user; if(u.role!=='vendor')return; if(!canVendorSell(u))return alert('দোকান অনুমোদিত নয় বা মেয়াদ শেষ।');
       const name=document.getElementById('p-name').value.trim(),price=Number(document.getElementById('p-price').value||0),stock=Number(document.getElementById('p-stock').value||1);
       if(!name||price<=0)return alert('নাম ও দাম দিন।');
-      const imgUrl = DRAFT.prodImg ? await uploadMediaIfCloud(DRAFT.prodImg) : '';
-      const vidUrl = DRAFT.prodVideo ? await uploadMediaIfCloud(DRAFT.prodVideo) : '';
-      DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:imgUrl,video:vidUrl});
-      if(!CLOUD_CFG.enabled && !save()){ DB.products.shift(); return; }
-      DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop();
+      try {
+        const imgUrl = DRAFT.prodImg ? await uploadMediaIfCloud(DRAFT.prodImg) : '';
+        const vidUrl = DRAFT.prodVideo ? await uploadMediaIfCloud(DRAFT.prodVideo) : '';
+        DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:imgUrl,video:vidUrl});
+        if(!CLOUD_CFG.enabled && !save()){ DB.products.shift(); return; }
+        DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop();
+      } catch (err) {
+        alert(err.message || 'পণ্য আপলোডে সমস্যা হয়েছে।');
+      }
     }
 
     function renderCheckoutPaymentInfo(){ const method=document.getElementById('pay-method').value; const box=document.getElementById('checkout-pay-box'); if(method==='COD (ক্যাশ অন ডেলিভারি)'||!DB.cart.length){ box.classList.add('hidden'); return; } const seller=DB.users.find(u=>u.phone===DB.cart[0].ownerPhone)||{}; const acc=seller.payAcc||'01711111111'; const fee=Number(DB.appSettings.deliveryFee||60); const total=DB.cart.reduce((s,x)=>s+x.price*x.qty,0)+fee; box.classList.remove('hidden'); box.innerHTML=`<div><strong>${esc(seller.shop||seller.name||'দোকান')}</strong> • ${esc(method)} নম্বর: <b>${esc(acc)}</b> • পাঠাতে হবে: <b>${fmt(total)}</b></div><button type="button" class="btn btn-sm" onclick="copyPayAcc('${esc(acc)}')">নম্বর কপি</button>`; }
@@ -1136,11 +1177,15 @@
 
     async function addFoundationPost(){
       const t=document.getElementById('adm-fnd-txt').value.trim(); if(!t&&!DRAFT.fndImg&&!DRAFT.fndVideo)return alert('পোস্টের লেখা, ছবি বা ভিডিও দিন।');
-      const imgUrl = DRAFT.fndImg ? await uploadMediaIfCloud(DRAFT.fndImg) : '';
-      const vidUrl = DRAFT.fndVideo ? await uploadMediaIfCloud(DRAFT.fndVideo) : '';
-      const post = {id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
-      DB.posts.unshift(post); if(!CLOUD_CFG.enabled && !save()){DB.posts.shift();return;}
-      await syncPostToSupabase(post); clearFndMedia(); renderAdminTab('posts'); renderFeed(); alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');
+      try {
+        const imgUrl = DRAFT.fndImg ? await uploadMediaIfCloud(DRAFT.fndImg) : '';
+        const vidUrl = DRAFT.fndVideo ? await uploadMediaIfCloud(DRAFT.fndVideo) : '';
+        const post = {id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
+        DB.posts.unshift(post); if(!CLOUD_CFG.enabled && !save()){DB.posts.shift();return;}
+        await syncPostToSupabase(post); clearFndMedia(); renderAdminTab('posts'); renderFeed(); alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');
+      } catch (err) {
+        alert(err.message || 'ফাউন্ডেশন পোস্টে সমস্যা হয়েছে।');
+      }
     }
     function approveRenewal(rid){const r=DB.renewals.find(x=>x.id===rid);if(!r||r.status!=='Pending')return;const u=DB.users.find(x=>x.phone===r.phone);if(!u)return;u.vendorApproved=true;u.rentUntil=Math.max(Date.now(),u.rentUntil||0)+Number(r.days||30)*864e5;r.status='Approved';if(DB.user&&DB.user.phone===u.phone)DB.user={...u};save();renderAdminTab('renewals');if(DB.user&&DB.user.phone===u.phone)initApp();alert('রেনুয়াল কনফার্ম হয়েছে।');}
     function toggleFreeRent(phone){const u=DB.users.find(x=>x.phone===phone);if(!u)return;u.isFreeRent=!u.isFreeRent;if(u.isFreeRent)u.vendorApproved=true;if(DB.user&&DB.user.phone===phone)DB.user={...u};save();renderAdminTab('rentals');renderShop();if(DB.user&&DB.user.phone===phone)initApp();}
@@ -1152,11 +1197,15 @@
     async function addPersonalProd(){
       const n=document.getElementById('adm-p-name').value.trim(),p=Number(document.getElementById('adm-p-price').value||0),st=Math.max(1,Number(document.getElementById('adm-p-stock')?.value||50));
       if(!n||p<=0)return alert('পণ্যের নাম ও সঠিক দাম দিন।');
-      const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : '';
-      const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : '';
-      DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:imgUrl,video:vidUrl});
-      if(!CLOUD_CFG.enabled && !save()){DB.products.shift();return;}
-      renderShop(); clearAdmProdPhoto(); document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value=''; alert('পার্সোনাল শপে যুক্ত হয়েছে।');
+      try {
+        const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : '';
+        const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : '';
+        DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:imgUrl,video:vidUrl});
+        if(!CLOUD_CFG.enabled && !save()){DB.products.shift();return;}
+        renderShop(); clearAdmProdPhoto(); document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value=''; alert('পার্সোনাল শপে যুক্ত হয়েছে।');
+      } catch (err) {
+        alert(err.message || 'পণ্য যোগ করতে সমস্যা হয়েছে।');
+      }
     }
     function saveAdminPin(){const p=document.getElementById('adm-new-pin').value;if(!isStrong(p))return alert('স্ট্রং PIN দিন।');DB.adminPin=p;save();alert('Admin PIN আপডেট হয়েছে।');}
 
