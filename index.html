@@ -6,6 +6,8 @@
   <title>আল মুসাফিরুন</title>
   <link id="pwa-manifest" rel="manifest" />
 <meta name="theme-color" content="#0f766e" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
     :root {
       --bg: #eef2f6; --surface: #ffffff; --surface-2: #f4f6f9; --ink: #0f172a;
@@ -881,7 +883,9 @@
     display: 'standalone',
     background_color: '#eef2f6',
     theme_color: (DB.appSettings && DB.appSettings.primary) || '#0f766e',
-    icons: [{ src: DEF_AV, sizes: '192x192', type: 'image/svg+xml' }]
+    icons: [
+  { src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }
+]
   };
   const mLink = document.getElementById('pwa-manifest');
   if (mLink) mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
