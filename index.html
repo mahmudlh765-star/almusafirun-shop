@@ -453,11 +453,7 @@
         </section>
       </main>
 
-      <aside class="sidebar">
-        <div class="side-title">গোপন প্রবেশ</div>
-        <div class="card" style="padding:10px;font-size:.84rem;color:var(--muted);">লোগোতে ৫বার ট্যাপ করলে মালিক/অ্যাডমিন কন্ট্রোল পেজ খুলবে।</div>
-        <div class="card" id="cloud-status-card" style="padding:10px;font-size:.8rem;color:var(--muted);"></div>
-      </aside>
+      <aside class="sidebar"></aside>
     </div>
 
     <div class="msg-dock">
@@ -602,7 +598,7 @@
         enabled: true,
         cloudName: 't3dbgb52',
         uploadPreset: 'almusafirun_preset',
-        folder: 'almusafirun',
+        folder: '',
         fallbackToSupabaseStorage: true
       },
       supabaseUrl: 'https://qypoahnunsuksjytdqx.supabase.co',
@@ -658,12 +654,23 @@
     if (!DB.donations) DB.donations = [];
     const save = () => {
       try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; }
-      catch { alert('মিডিয়ার সাইজ বড় হওয়ায় ব্রাউজারে সেভ করা যাচ্ছে না; ক্লাউড স্টোরেজ চালু করুন বা ছোট ফাইল দিন।'); return false; }
+      catch { alert('মিডিয়ার সাইজ বড় হওয়ায় ব্রাউজারে সেভ করা যাচ্ছে না; ছোট ফাইল দিন।'); return false; }
     };
     const esc = s => String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmt = n => '৳' + Number(n||0).toLocaleString('bn-BD');
     const openModal = id => { if (id === 'admin-modal') { openAdminPage(); return; } document.getElementById(id).classList.remove('hidden'); };
     const closeModal = id => { if (id === 'admin-modal') { closeAdminPage(); return; } document.getElementById(id).classList.add('hidden'); };
+
+    async function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(',');
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+      const bin = atob(parts[1] || '');
+      const len = bin.length;
+      const arr = new Uint8Array(len);
+      for (let i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
 
     async function uploadToCloudinary(dataUrl, blob) {
       const c = CLOUD_CFG.cloudinary;
@@ -674,25 +681,32 @@
       fd.append('file', blob || dataUrl);
       fd.append('upload_preset', c.uploadPreset);
       if (c.folder) fd.append('folder', c.folder);
+
       const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(c.cloudName)}/${resourceType}/upload`;
-      const res = await fetch(endpoint, { method: 'POST', body: fd });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.secure_url) {
-        throw new Error(json.error?.message || `Cloudinary আপলোড ব্যর্থ (${res.status})`);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      try {
+        const res = await fetch(endpoint, { method: 'POST', body: fd, signal: ctrl.signal });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.secure_url) {
+          throw new Error(json.error?.message || `Cloudinary ${res.status}`);
+        }
+        return json.secure_url;
+      } finally {
+        clearTimeout(timer);
       }
-      return json.secure_url;
     }
 
     async function uploadMediaIfCloud(dataUrl) {
       if (!CLOUD_CFG.enabled || !dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
+      const blob = await dataUrlToBlob(dataUrl);
 
       if (CLOUD_CFG.cloudinary && CLOUD_CFG.cloudinary.enabled) {
         try {
           return await uploadToCloudinary(dataUrl, blob);
         } catch (err) {
-          if (!CLOUD_CFG.cloudinary.fallbackToSupabaseStorage) throw err;
+          console.warn('Cloudinary fallback:', err);
+          if (!CLOUD_CFG.cloudinary.fallbackToSupabaseStorage) return dataUrl;
         }
       }
 
@@ -708,16 +722,13 @@
           'x-upsert': 'true'
         },
         body: blob
-      });
-      if (!up.ok) {
-        const errTxt = await up.text().catch(() => '');
-        throw new Error(`Storage আপলোড ব্যর্থ (${up.status}): ${errTxt || 'Policy চেক করুন'}`);
-      }
+      }).catch(() => null);
+      if (!up || !up.ok) return dataUrl;
       return `${CLOUD_CFG.supabaseUrl}/storage/v1/object/public/${CLOUD_CFG.mediaBucket}/${path}`;
     }
 
     async function syncPostToSupabase(post) {
-      if (!CLOUD_CFG.enabled) return;
+      if (!CLOUD_CFG.enabled) return false;
       const res = await fetch(`${CLOUD_CFG.supabaseUrl}/rest/v1/posts`, {
         method: 'POST',
         headers: {
@@ -734,11 +745,8 @@
           img_url: post.img || '',
           video_url: post.video || ''
         })
-      });
-      if (!res.ok) {
-        const errTxt = await res.text().catch(() => '');
-        throw new Error(`posts টেবিলে সেভ ব্যর্থ (${res.status}): ${errTxt || 'RLS Policy চেক করুন'}`);
-      }
+      }).catch(() => null);
+      return !!(res && res.ok);
     }
 
     async function pullPostsFromSupabase() {
@@ -749,12 +757,14 @@
       if (!res || !res.ok) return;
       const rows = await res.json().catch(()=>[]);
       if (Array.isArray(rows) && rows.length) {
-        DB.posts = rows.map(r => ({
+        const remotePosts = rows.map(r => ({
           id: r.id, author: r.author, avatar: '', role: r.role || 'customer',
           isFoundation: !!r.is_foundation, text: r.text || '', img: r.img_url || '',
           video: r.video_url || '', likes: r.likes || 0, liked: false, shares: r.shares || 0,
           donatedTotal: r.donated_total || 0, comments: []
         }));
+        const localOnly = (DB.posts || []).filter(p => !remotePosts.some(rp => rp.text === p.text && rp.author === p.author && (rp.img_url || rp.img) === p.img));
+        DB.posts = [...localOnly, ...remotePosts];
       }
     }
 
@@ -781,7 +791,7 @@
       const f = e.target.files && e.target.files[0]; if(!f) return;
       if (f.type && f.type.startsWith('video/')) {
         if (!CLOUD_CFG.enabled && f.size > maxMb * 1024 * 1024) {
-          alert(`লোকাল মোডে ভিডিও ${maxMb}MB-এর মধ্যে রাখুন (ক্লাউড চালু করলে আরও বড় ভিডিও যাবে)।`);
+          alert(`লোকাল মোডে ভিডিও ${maxMb}MB-এর মধ্যে রাখুন।`);
           e.target.value = '';
           return;
         }
@@ -844,8 +854,6 @@
       document.getElementById('tb-brand-name').textContent=s.name||'আল মুসাফিরুন';
       document.getElementById('auth-brand-title').innerHTML=(s.logo?`<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />`:'🕌 ')+esc(s.name||'আল মুসাফিরুন');
       document.getElementById('secret-logo').innerHTML=s.logo?`<img src="${s.logo}" alt="Logo" />`:'ম';
-      const cCard=document.getElementById('cloud-status-card');
-      if(cCard) cCard.innerHTML = CLOUD_CFG.enabled ? `<b>☁️ ক্লাউড মোড: সক্রিয়</b><br/>Cloudinary (${esc(CLOUD_CFG.cloudinary.cloudName)}) + Supabase যুক্ত আছে।` : '<b>💾 লোকাল মোড: চালু</b><br/>হাজার ইউজারের জন্য <code>CLOUD_CFG.enabled = true</code> করুন।';
     }
 
     const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
@@ -987,12 +995,11 @@
           likes: 0, liked: false, shares: 0, donatedTotal: 0, comments: []
         };
         DB.posts.unshift(post);
+        save();
         if (CLOUD_CFG.enabled) {
           await syncPostToSupabase(post);
           await pullPostsFromSupabase();
-        } else if (!save()) {
-          DB.posts.shift();
-          return;
+          save();
         }
         document.getElementById('post-text').value = '';
         clearPostPhoto();
@@ -1035,7 +1042,7 @@
         const imgUrl = DRAFT.prodImg ? await uploadMediaIfCloud(DRAFT.prodImg) : '';
         const vidUrl = DRAFT.prodVideo ? await uploadMediaIfCloud(DRAFT.prodVideo) : '';
         DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:imgUrl,video:vidUrl});
-        if(!CLOUD_CFG.enabled && !save()){ DB.products.shift(); return; }
+        save();
         DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop();
       } catch (err) {
         alert(err.message || 'পণ্য আপলোডে সমস্যা হয়েছে।');
@@ -1217,8 +1224,9 @@
         const imgUrl = DRAFT.fndImg ? await uploadMediaIfCloud(DRAFT.fndImg) : '';
         const vidUrl = DRAFT.fndVideo ? await uploadMediaIfCloud(DRAFT.fndVideo) : '';
         const post = {id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
-        DB.posts.unshift(post); if(!CLOUD_CFG.enabled && !save()){DB.posts.shift();return;}
-        await syncPostToSupabase(post); clearFndMedia(); renderAdminTab('posts'); renderFeed(); alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');
+        DB.posts.unshift(post); save();
+        if (CLOUD_CFG.enabled) await syncPostToSupabase(post);
+        clearFndMedia(); renderAdminTab('posts'); renderFeed(); alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');
       } catch (err) {
         alert(err.message || 'ফাউন্ডেশন পোস্টে সমস্যা হয়েছে।');
       }
@@ -1237,7 +1245,7 @@
         const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : '';
         const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : '';
         DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:imgUrl,video:vidUrl});
-        if(!CLOUD_CFG.enabled && !save()){DB.products.shift();return;}
+        save();
         renderShop(); clearAdmProdPhoto(); document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value=''; alert('পার্সোনাল শপে যুক্ত হয়েছে।');
       } catch (err) {
         alert(err.message || 'পণ্য যোগ করতে সমস্যা হয়েছে।');
