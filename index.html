@@ -336,6 +336,9 @@
             </div>
           </div>
           <div id="feed-list"></div>
+          <div style="text-align:center;margin-bottom:16px;">
+            <button type="button" class="btn btn-ghost btn-sm" id="load-more-posts-btn" onclick="loadMorePosts()">আরও পোস্ট দেখুন</button>
+          </div>
         </section>
 
         <section id="view-shop" class="hidden">
@@ -452,6 +455,7 @@
       <aside class="sidebar">
         <div class="side-title">গোপন প্রবেশ</div>
         <div class="card" style="padding:10px;font-size:.84rem;color:var(--muted);">লোগোতে ৫বার ট্যাপ করলে মালিক/অ্যাডমিন কন্ট্রোল পেজ খুলবে।</div>
+        <div class="card" id="cloud-status-card" style="padding:10px;font-size:.8rem;color:var(--muted);"></div>
       </aside>
     </div>
 
@@ -591,7 +595,14 @@
   </div>
 
   <script>
-    const KEY = 'almusafirun_complete_ecommerce_v9';
+    const CLOUD_CFG = {
+      enabled: true,
+      supabaseUrl: 'https://qypoahnunsuksjytdqx.supabase.co',
+      supabaseAnonKey: 'sb_publishable_JUpXixmSjuOZ7H8bdAmBow_SA8Ab_rY',
+      mediaBucket: 'almusafirun-media'
+    }; //[cite: 12]
+
+    const KEY = 'almusafirun_complete_ecommerce_v10';
     const STAGES = ['Pending','Confirmed','Packed','Shipped','Delivered'];
     const DEF_AV = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#cbd5e1'/><circle cx='50' cy='38' r='18' fill='#475569'/><path d='M18 90 C18 64, 82 64, 82 90' fill='#475569'/></svg>");
     const DEF_CV = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 100'><rect width='320' height='100' fill='#e2e8f0'/><text x='160' y='56' text-anchor='middle' fill='#64748b' font-size='15' font-family='sans-serif'>Wall Cover (Optional)</text></svg>");
@@ -604,7 +615,7 @@
       fndImg:'', fndVideo:'', fndName:'',
       regAv:'', regCv:'', regGps:null, edAv:'', edCv:'', donatePostId:null, proofOrderId:null
     };
-    let ORDER_TAB = 'mine', LOGO_TAPS = 0, LOGO_TIMER = null, ADMIN_AUTHED = false, ACTIVE_ADMIN_TAB = 'rentals';
+    let ORDER_TAB = 'mine', LOGO_TAPS = 0, LOGO_TIMER = null, ADMIN_AUTHED = false, ACTIVE_ADMIN_TAB = 'rentals', POST_LIMIT = 15;
     const OPEN_CMTS = {};
 
     const isStrong = p => typeof p==='string' && p.length>=8 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
@@ -639,12 +650,67 @@
     if (!DB.donations) DB.donations = [];
     const save = () => {
       try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; }
-      catch { alert('মিডিয়ার সাইজ বড় হওয়ায় ব্রাউজারে সেভ করা যাচ্ছে না; ছোট ছবি বা সংক্ষিপ্ত ভিডিও দিন।'); return false; }
+      catch { alert('মিডিয়ার সাইজ বড় হওয়ায় ব্রাউজারে সেভ করা যাচ্ছে না; ক্লাউড স্টোরেজ চালু করুন বা ছোট ফাইল দিন।'); return false; }
     };
     const esc = s => String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmt = n => '৳' + Number(n||0).toLocaleString('bn-BD');
     const openModal = id => { if (id === 'admin-modal') { openAdminPage(); return; } document.getElementById(id).classList.remove('hidden'); };
     const closeModal = id => { if (id === 'admin-modal') { closeAdminPage(); return; } document.getElementById(id).classList.add('hidden'); };
+
+    async function uploadMediaIfCloud(dataUrl) {
+      if (!CLOUD_CFG.enabled || !dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const ext = (blob.type && blob.type.split('/')[1]) || 'bin';
+      const path = `uploads/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+      const endpoint = `${CLOUD_CFG.supabaseUrl}/storage/v1/object/${CLOUD_CFG.mediaBucket}/${path}`;
+      const up = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'apikey': CLOUD_CFG.supabaseAnonKey,
+          'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}`,
+          'Content-Type': blob.type || 'application/octet-stream',
+          'x-upsert': 'true'
+        },
+        body: blob
+      });
+      if (!up.ok) return dataUrl;
+      return `${CLOUD_CFG.supabaseUrl}/storage/v1/object/public/${CLOUD_CFG.mediaBucket}/${path}`;
+    }
+
+    async function syncPostToSupabase(post) {
+      if (!CLOUD_CFG.enabled) return;
+      await fetch(`${CLOUD_CFG.supabaseUrl}/rest/v1/posts`, {
+        method: 'POST',
+        headers: {
+          'apikey': CLOUD_CFG.supabaseAnonKey,
+          'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          author: post.author, role: post.role, is_foundation: !!post.isFoundation,
+          text: post.text || '', img_url: post.img || '', video_url: post.video || ''
+        })
+      }).catch(()=>{});
+    }
+
+    async function pullPostsFromSupabase() {
+      if (!CLOUD_CFG.enabled) return;
+      const res = await fetch(`${CLOUD_CFG.supabaseUrl}/rest/v1/posts?order=id.desc&limit=${POST_LIMIT}`, {
+        headers: { 'apikey': CLOUD_CFG.supabaseAnonKey, 'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}` }
+      }).catch(()=>null);
+      if (!res || !res.ok) return;
+      const rows = await res.json().catch(()=>[]);
+      if (Array.isArray(rows) && rows.length) {
+        DB.posts = rows.map(r => ({
+          id: r.id, author: r.author, avatar: '', role: r.role || 'customer',
+          isFoundation: !!r.is_foundation, text: r.text || '', img: r.img_url || '',
+          video: r.video_url || '', likes: r.likes || 0, liked: false, shares: r.shares || 0,
+          donatedTotal: r.donated_total || 0, comments: []
+        }));
+      }
+    }
 
     function pickCompressed(e, cb, maxW=800){
       const f = e.target.files && e.target.files[0]; if(!f)return;
@@ -668,8 +734,8 @@
     function readMediaFile(e, cb, maxMb=6){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       if (f.type && f.type.startsWith('video/')) {
-        if (f.size > maxMb * 1024 * 1024) {
-          alert(`ভিডিও ${maxMb}MB-এর মধ্যে রাখুন, নতুবা ছোট ক্লিপ নিন।`);
+        if (!CLOUD_CFG.enabled && f.size > maxMb * 1024 * 1024) {
+          alert(`লোকাল মোডে ভিডিও ${maxMb}MB-এর মধ্যে রাখুন (ক্লাউড চালু করলে আরও বড় ভিডিও যাবে)।`);
           e.target.value = '';
           return;
         }
@@ -727,7 +793,14 @@
     function clearRegGPS(){ DRAFT.regGps=null; document.getElementById('reg-gps-txt').textContent='GPS লোকেশন (ঐচ্ছিক): নেওয়া হয়নি'; }
     function clearProfilePhoto(k){ if(k==='av'){DRAFT.edAv='__CLEAR__';document.getElementById('prof-av').src=DEF_AV;}else{DRAFT.edCv='__CLEAR__';document.getElementById('prof-cv').style.backgroundImage='linear-gradient(135deg,#0f172a,var(--primary))';} }
 
-    function applyBranding(){ const s=DB.appSettings; document.title=s.name||'আল মুসাফিরুন'; document.documentElement.style.setProperty('--primary',s.primary||'#0f766e'); document.getElementById('tb-brand-name').textContent=s.name||'আল মুসাফিরুন'; document.getElementById('auth-brand-title').innerHTML=(s.logo?`<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />`:'🕌 ')+esc(s.name||'আল মুসাফিরুন'); document.getElementById('secret-logo').innerHTML=s.logo?`<img src="${s.logo}" alt="Logo" />`:'ম'; }
+    function applyBranding(){
+      const s=DB.appSettings; document.title=s.name||'আল মুসাফিরুন'; document.documentElement.style.setProperty('--primary',s.primary||'#0f766e');
+      document.getElementById('tb-brand-name').textContent=s.name||'আল মুসাফিরুন';
+      document.getElementById('auth-brand-title').innerHTML=(s.logo?`<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />`:'🕌 ')+esc(s.name||'আল মুসাফিরুন');
+      document.getElementById('secret-logo').innerHTML=s.logo?`<img src="${s.logo}" alt="Logo" />`:'ম';
+      const cCard=document.getElementById('cloud-status-card');
+      if(cCard) cCard.innerHTML = CLOUD_CFG.enabled ? '<b>☁️ ক্লাউড মোড: সক্রিয়</b><br/>Supabase DB + Storage যুক্ত আছে।' : '<b>💾 লোকাল মোড: চালু</b><br/>হাজার ইউজারের জন্য <code>CLOUD_CFG.enabled = true</code> করুন।';
+    }
 
     const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
     let ADMIN_OTP_PENDING = false;
@@ -742,15 +815,10 @@
       if (isAdminOtpValid()) ADMIN_AUTHED = true;
       syncAdminModalUI();
     }
-    function closeAdminPage() {
-      document.getElementById('admin-page').classList.add('hidden');
-    }
+    function closeAdminPage() { document.getElementById('admin-page').classList.add('hidden'); }
 
     function syncAdminOtpUI() {
-      const otpInp = document.getElementById('admin-otp-inp');
-      const btn = document.getElementById('admin-unlock-btn');
-      const resend = document.getElementById('admin-resend-btn');
-      const hint = document.getElementById('admin-lock-hint');
+      const otpInp = document.getElementById('admin-otp-inp'), btn = document.getElementById('admin-unlock-btn'), resend = document.getElementById('admin-resend-btn'), hint = document.getElementById('admin-lock-hint');
       if (otpInp) otpInp.classList.toggle('hidden', !ADMIN_OTP_PENDING);
       if (resend) resend.classList.toggle('hidden', !ADMIN_OTP_PENDING);
       if (btn) btn.textContent = ADMIN_OTP_PENDING ? 'OTP যাচাই ও লগইন' : 'OTP পাঠান';
@@ -758,124 +826,57 @@
     }
 
     function renderAdminKPIs() {
-      const kpi = document.getElementById('admin-kpi-grid');
-      if (!kpi) return;
+      const kpi = document.getElementById('admin-kpi-grid'); if (!kpi) return;
       const vendors = DB.users.filter(u => u.role === 'vendor').length;
-      const orders = DB.orders.length;
       const donTotal = DB.donations.reduce((s, d) => s + Number(d.amount || 0), 0);
-      kpi.innerHTML = `
-        <div class="kpi"><small>রেন্টাল দোকান</small><b>${vendors}</b></div>
-        <div class="kpi"><small>মোট অর্ডার</small><b>${orders}</b></div>
-        <div class="kpi"><small>মোট ডোনেশন</small><b>${fmt(donTotal)}</b></div>
-        <div class="kpi"><small>মোট সদস্য</small><b>${DB.users.length}</b></div>
-      `;
+      kpi.innerHTML = `<div class="kpi"><small>রেন্টাল দোকান</small><b>${vendors}</b></div><div class="kpi"><small>মোট অর্ডার</small><b>${DB.orders.length}</b></div><div class="kpi"><small>মোট ডোনেশন</small><b>${fmt(donTotal)}</b></div><div class="kpi"><small>মোট সদস্য</small><b>${DB.users.length}</b></div>`;
     }
 
     function syncAdminModalUI() {
-      const l = document.getElementById('admin-lock');
-      const b = document.getElementById('admin-body');
+      const l = document.getElementById('admin-lock'), b = document.getElementById('admin-body');
       if (l) l.classList.toggle('hidden', ADMIN_AUTHED);
       if (b) b.classList.toggle('hidden', !ADMIN_AUTHED);
       syncAdminOtpUI();
-      if (ADMIN_AUTHED) {
-        renderAdminKPIs();
-        const t = document.getElementById('admin-tab-content');
-        if (t && !t.innerHTML.trim()) renderAdminTab(ACTIVE_ADMIN_TAB || 'rentals');
-      }
+      if (ADMIN_AUTHED) { renderAdminKPIs(); const t = document.getElementById('admin-tab-content'); if (t && !t.innerHTML.trim()) renderAdminTab(ACTIVE_ADMIN_TAB || 'rentals'); }
     }
 
     function handleLogoTap() {
-      LOGO_TAPS++;
-      clearTimeout(LOGO_TIMER);
-      LOGO_TIMER = setTimeout(() => { LOGO_TAPS = 0; }, 1400);
+      LOGO_TAPS++; clearTimeout(LOGO_TIMER); LOGO_TIMER = setTimeout(() => { LOGO_TAPS = 0; }, 1400);
       if (LOGO_TAPS >= 5) {
-        LOGO_TAPS = 0;
-        openAdminPage();
+        LOGO_TAPS = 0; openAdminPage();
         if (isAdminOtpValid()) { ADMIN_AUTHED = true; syncAdminModalUI(); return; }
-        ADMIN_AUTHED = false;
-        ADMIN_OTP_PENDING = false;
-        const err = document.getElementById('admin-err');
-        if (err) err.textContent = '';
-        const otpEl = document.getElementById('admin-otp-inp');
-        if (otpEl) otpEl.value = '';
+        ADMIN_AUTHED = false; ADMIN_OTP_PENDING = false;
+        const err = document.getElementById('admin-err'); if (err) err.textContent = '';
+        const otpEl = document.getElementById('admin-otp-inp'); if (otpEl) otpEl.value = '';
         syncAdminModalUI();
-        const pinEl = document.getElementById('admin-pin-inp');
-        if (pinEl) { pinEl.value = ''; pinEl.focus(); }
+        const pinEl = document.getElementById('admin-pin-inp'); if (pinEl) { pinEl.value = ''; pinEl.focus(); }
       }
     }
 
     async function sendAdminOtpRequest(pin) {
       const err = document.getElementById('admin-err');
-      const res = await fetch(ADMIN_OTP_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'sendAdminOtp', pin })
-      }).then(r => r.json()).catch(() => null);
-      if (!res || !res.ok) {
-        if (err) { err.style.color = '#dc2626'; err.textContent = (res && res.message) || 'OTP পাঠানো যায়নি। Apps Script ডিপ্লয়মেন্ট যাচাই করুন।'; }
-        return false;
-      }
-      ADMIN_OTP_PENDING = true;
-      syncAdminOtpUI();
+      const res = await fetch(ADMIN_OTP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sendAdminOtp', pin }) }).then(r => r.json()).catch(() => null);
+      if (!res || !res.ok) { if (err) { err.style.color = '#dc2626'; err.textContent = (res && res.message) || 'OTP পাঠানো যায়নি।'; } return false; }
+      ADMIN_OTP_PENDING = true; syncAdminOtpUI();
       if (err) { err.style.color = '#16a34a'; err.textContent = 'ইমেইলে OTP পাঠানো হয়েছে। কোডটি দিন।'; }
-      const otpEl = document.getElementById('admin-otp-inp');
-      if (otpEl) otpEl.focus();
       return true;
     }
-
-    async function resendAdminOtp() {
-      const pin = (document.getElementById('admin-pin-inp')?.value || '').trim();
-      if (!pin) return alert('আগে PIN দিন।');
-      await sendAdminOtpRequest(pin);
-    }
-
+    async function resendAdminOtp() { const pin = (document.getElementById('admin-pin-inp')?.value || '').trim(); if (!pin) return alert('আগে PIN দিন।'); await sendAdminOtpRequest(pin); }
     async function unlockAdmin() {
-      const pin = (document.getElementById('admin-pin-inp')?.value || '').trim();
-      const otp = (document.getElementById('admin-otp-inp')?.value || '').trim();
-      const err = document.getElementById('admin-err');
+      const pin = (document.getElementById('admin-pin-inp')?.value || '').trim(), otp = (document.getElementById('admin-otp-inp')?.value || '').trim(), err = document.getElementById('admin-err');
       if (err) err.style.color = '#dc2626';
-      if (!ADMIN_OTP_PENDING) {
-        if (!pin) { if (err) err.textContent = 'গোপন PIN দিন।'; return; }
-        await sendAdminOtpRequest(pin);
-        return;
-      }
+      if (!ADMIN_OTP_PENDING) { if (!pin) { if (err) err.textContent = 'গোপন PIN দিন।'; return; } await sendAdminOtpRequest(pin); return; }
       if (!otp) { if (err) err.textContent = 'ইমেইল OTP কোড দিন।'; return; }
-      const vRes = await fetch(ADMIN_OTP_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'verifyAdminOtp', pin, otp })
-      }).then(r => r.json()).catch(() => null);
-      if (!vRes || !vRes.ok) {
-        if (err) err.textContent = (vRes && vRes.message) || 'OTP ভুল বা মেয়াদ শেষ।';
-        return;
-      }
-      ADMIN_AUTHED = true;
-      ADMIN_OTP_PENDING = false;
-      sessionStorage.setItem('adminAuthOk', '1');
-      sessionStorage.setItem('adminOtpExp', String(Date.now() + 30 * 60 * 1000));
-      if (err) err.textContent = '';
-      syncAdminModalUI();
-      renderAdminTab('rentals');
+      const vRes = await fetch(ADMIN_OTP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'verifyAdminOtp', pin, otp }) }).then(r => r.json()).catch(() => null);
+      if (!vRes || !vRes.ok) { if (err) err.textContent = (vRes && vRes.message) || 'OTP ভুল বা মেয়াদ শেষ।'; return; }
+      ADMIN_AUTHED = true; ADMIN_OTP_PENDING = false; sessionStorage.setItem('adminAuthOk', '1'); sessionStorage.setItem('adminOtpExp', String(Date.now() + 30 * 60 * 1000));
+      if (err) err.textContent = ''; syncAdminModalUI(); renderAdminTab('rentals');
     }
-
-    function logoutAdmin() {
-      ADMIN_AUTHED = false;
-      ADMIN_OTP_PENDING = false;
-      sessionStorage.removeItem('adminAuthOk');
-      sessionStorage.removeItem('adminOtpExp');
-      ['admin-pin-inp','admin-otp-inp'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-      const tabEl = document.getElementById('admin-tab-content');
-      const errEl = document.getElementById('admin-err');
-      if (tabEl) tabEl.innerHTML = '';
-      if (errEl) errEl.textContent = '';
-      syncAdminModalUI();
-    }
+    function logoutAdmin() { ADMIN_AUTHED = false; ADMIN_OTP_PENDING = false; sessionStorage.removeItem('adminAuthOk'); sessionStorage.removeItem('adminOtpExp'); ['admin-pin-inp','admin-otp-inp'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); const tabEl = document.getElementById('admin-tab-content'); if (tabEl) tabEl.innerHTML = ''; syncAdminModalUI(); }
 
     function handleLogin(e){ e.preventDefault(); const k=document.getElementById('login-key').value.trim().toLowerCase(),p=document.getElementById('login-pass').value; const u=DB.users.find(x=>(x.phone.toLowerCase()===k||x.email.toLowerCase()===k)&&x.pass===p); if(!u)return alert('তথ্য সঠিক নয়।'); if(u.status==='BANNED')return alert('অ্যাকাউন্টটি বাতিল/ব্যান করা হয়েছে।'); DB.user=u; save(); initApp(); }
     function handleRegister(e){
-      e.preventDefault();
-      const pass=document.getElementById('reg-pass').value;
-      if(!isStrong(pass))return alert('স্ট্রং পাসওয়ার্ড দিন (৮+ অক্ষর, A-z, 0-9, চিহ্ন)।');
+      e.preventDefault(); const pass=document.getElementById('reg-pass').value; if(!isStrong(pass))return alert('স্ট্রং পাসওয়ার্ড দিন (৮+ অক্ষর, A-z, 0-9, চিহ্ন)।');
       const phone=document.getElementById('reg-phone').value.trim(),email=document.getElementById('reg-email').value.trim();
       if(DB.users.some(x=>x.phone===phone||x.email.toLowerCase()===email.toLowerCase()))return alert('এই মোবাইল বা ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে।');
       const role=document.getElementById('reg-role').value;
@@ -885,13 +886,11 @@
     }
     function logout(){ logoutAdmin(); closeAdminPage(); DB.user=null; save(); document.getElementById('login-key').value=''; document.getElementById('login-pass').value=''; initApp(); }
 
-    function canVendorSell(u){
-      if(!u || u.role!=='vendor' || u.status==='BANNED' || !u.vendorApproved) return false;
-      return u.isFreeRent || (u.rentUntil && Date.now() <= u.rentUntil);
-    }
+    function canVendorSell(u){ if(!u || u.role!=='vendor' || u.status==='BANNED' || !u.vendorApproved) return false; return u.isFreeRent || (u.rentUntil && Date.now() <= u.rentUntil); }
 
-    function initApp(){
+    async function initApp(){
       applyBranding(); const ok=!!DB.user; document.getElementById('auth-screen').classList.toggle('hidden',ok); document.getElementById('main-app').classList.toggle('hidden',!ok); if(!ok)return;
+      await pullPostsFromSupabase();
       DRAFT.edAv=''; DRAFT.edCv=''; const u=DB.user,isVendor=u.role==='vendor',av=u.avatar||DEF_AV;
       ['tb-av','side-av','prof-av','comp-av'].forEach(id=>document.getElementById(id).src=av);
       document.getElementById('prof-cv').style.backgroundImage=u.cover?`url("${u.cover}")`:'linear-gradient(135deg,#0f172a,var(--primary))';
@@ -902,18 +901,12 @@
       const vendorActive = canVendorSell(u);
       document.getElementById('vendor-box').classList.toggle('hidden', !(isVendor && vendorActive));
       document.getElementById('vendor-lock-banner').classList.toggle('hidden', !(isVendor && !vendorActive));
-      if(isVendor && !vendorActive){
-        document.getElementById('vendor-lock-msg').textContent = !u.vendorApproved ? 'আপনার রেন্টাল দোকান এখনো অ্যাডমিন অনুমোদন করেনি। অনুমোদন ও মেয়াদ কনফার্ম হলে পণ্য তুলতে পারবেন।' : 'আপনার রেন্টাল দোকানের মেয়াদ শেষ। রেনুয়াল রিকোয়েস্ট পাঠিয়ে অ্যাডমিনের অনুমোদন নিন।';
-      }
+      if(isVendor && !vendorActive) document.getElementById('vendor-lock-msg').textContent = !u.vendorApproved ? 'আপনার রেন্টাল দোকান এখনো অ্যাডমিন অনুমোদন করেনি।' : 'আপনার রেন্টাল দোকানের মেয়াদ শেষ।';
       document.getElementById('tab-ven-ord').classList.toggle('hidden',!isVendor); document.getElementById('sales-kpi').classList.toggle('hidden',!isVendor); document.getElementById('vendor-pay-box').classList.toggle('hidden',!isVendor);
       ['ship-addr','ed-addr'].forEach(id=>document.getElementById(id).value=u.address||'');
       document.getElementById('ed-name').value=u.name||''; document.getElementById('ed-phone').value=u.phone||''; document.getElementById('ed-shop').value=u.shop||''; document.getElementById('ed-pay-type').value=u.payType||'বিকাশ'; document.getElementById('ed-pay-acc').value=u.payAcc||''; document.getElementById('ed-contract-agree').checked=!!u.contractSigned;
-      const days=Math.ceil(((u.rentUntil||0)-Date.now())/864e5);
-      const pill=document.getElementById('rent-status-pill');
-      if(!u.vendorApproved){ pill.textContent='অনুমোদন পেন্ডিং'; pill.className='pill pill-ord'; }
-      else if(u.isFreeRent){ pill.textContent='ফ্রি দোকান'; pill.className='pill pill-ok'; }
-      else if(days>0){ pill.textContent=`মেয়াদ বাকি ${days} দিন`; pill.className='pill pill-ok'; }
-      else { pill.textContent='মেয়াদ শেষ'; pill.className='pill pill-ban'; }
+      const days=Math.ceil(((u.rentUntil||0)-Date.now())/864e5); const pill=document.getElementById('rent-status-pill');
+      if(!u.vendorApproved){ pill.textContent='অনুমোদন পেন্ডিং'; pill.className='pill pill-ord'; } else if(u.isFreeRent){ pill.textContent='ফ্রি দোকান'; pill.className='pill pill-ok'; } else if(days>0){ pill.textContent=`মেয়াদ বাকি ${days} দিন`; pill.className='pill pill-ok'; } else { pill.textContent='মেয়াদ শেষ'; pill.className='pill pill-ban'; }
       document.getElementById('rent-contract-box').textContent=u.contractSigned?`চুক্তি স্বাক্ষরিত (${u.contractAt||'রেকর্ডকৃত'})`:'চুক্তি এখনো স্বাক্ষর করা হয়নি।';
       renderStoriesRail(); renderFeed(); renderShop(); renderOrders(); renderProfileTracking(); populateChatPeers(); renderMsgs();
     }
@@ -922,13 +915,37 @@
     function switchView(v){ ['feed','shop','orders','profile'].forEach(id=>document.getElementById('view-'+id).classList.toggle('hidden',id!==v)); document.querySelectorAll('.tb-tab,.m-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===v)); if(v==='profile')renderProfileTracking(); }
 
     function renderMediaBlock(p, clsImg='post-img', clsVid='post-video'){
-      if (p.video) return `<video class="${clsVid}" src="${p.video}" controls playsinline></video>`;
-      if (p.img) return `<img class="${clsImg}" src="${p.img}" alt="" />`;
+      if (p.video) return `<video class="${clsVid}" src="${p.video}" controls preload="metadata" playsinline></video>`;
+      if (p.img) return `<img class="${clsImg}" src="${p.img}" loading="lazy" alt="" />`;
       return '';
     }
 
-    function addPost(){ const t=document.getElementById('post-text').value.trim(); if(!t&&!DRAFT.postImg&&!DRAFT.postVideo)return alert('লেখা, ছবি বা ভিডিও দিন।'); DB.posts.unshift({id:Date.now(),author:DB.user.name,avatar:DB.user.avatar||'',role:DB.user.role,isFoundation:false,text:t,img:DRAFT.postImg||'',video:DRAFT.postVideo||'',likes:0,liked:false,shares:0,donatedTotal:0,comments:[]}); if(!save()){ DB.posts.shift(); return; } document.getElementById('post-text').value=''; clearPostPhoto(); renderFeed(); }
-    function renderFeed(){ const q=(document.getElementById('q-feed').value||'').trim().toLowerCase(); document.getElementById('feed-list').innerHTML=DB.posts.filter(p=>!q||(p.text||'').toLowerCase().includes(q)||(p.author||'').toLowerCase().includes(q)).map(p=>{ const cmts=p.comments||[],openCmt=!!OPEN_CMTS[p.id]; const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`; return `<div class="card"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-body">${esc(p.text)}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`; }).join(''); }
+    async function addPost(){
+      const t=document.getElementById('post-text').value.trim();
+      if(!t&&!DRAFT.postImg&&!DRAFT.postVideo)return alert('লেখা, ছবি বা ভিডিও দিন।');
+      const imgUrl = DRAFT.postImg ? await uploadMediaIfCloud(DRAFT.postImg) : '';
+      const vidUrl = DRAFT.postVideo ? await uploadMediaIfCloud(DRAFT.postVideo) : '';
+      const post = {id:Date.now(),author:DB.user.name,avatar:DB.user.avatar||'',role:DB.user.role,isFoundation:false,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
+      DB.posts.unshift(post);
+      if(!CLOUD_CFG.enabled && !save()){ DB.posts.shift(); return; }
+      await syncPostToSupabase(post);
+      document.getElementById('post-text').value=''; clearPostPhoto(); renderFeed();
+    }
+
+    function loadMorePosts(){ POST_LIMIT += 15; renderFeed(); }
+
+    function renderFeed(){
+      const q=(document.getElementById('q-feed').value||'').trim().toLowerCase();
+      const filtered = DB.posts.filter(p=>!q||(p.text||'').toLowerCase().includes(q)||(p.author||'').toLowerCase().includes(q));
+      const visible = filtered.slice(0, POST_LIMIT);
+      const moreBtn = document.getElementById('load-more-posts-btn');
+      if (moreBtn) moreBtn.classList.toggle('hidden', filtered.length <= POST_LIMIT);
+      document.getElementById('feed-list').innerHTML=visible.map(p=>{
+        const cmts=p.comments||[],openCmt=!!OPEN_CMTS[p.id];
+        const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`;
+        return `<div class="card"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-body">${esc(p.text)}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`;
+      }).join('');
+    }
     function toggleLike(id){ const p=DB.posts.find(x=>x.id===id); if(!p)return; p.liked=!p.liked; p.likes=(p.likes||0)+(p.liked?1:-1); save(); renderFeed(); }
     function toggleCommentBox(id){ OPEN_CMTS[id]=!OPEN_CMTS[id]; renderFeed(); }
     function addComment(id){ const inp=document.getElementById('cmt-inp-'+id),t=inp.value.trim(); if(!t)return; const p=DB.posts.find(x=>x.id===id); if(!p)return; p.comments=p.comments||[]; p.comments.push({by:DB.user.name,text:t,at:new Date().toLocaleTimeString()}); OPEN_CMTS[id]=true; save(); renderFeed(); }
@@ -937,12 +954,21 @@
     function openDonateModal(postId){ const p=DB.posts.find(x=>x.id===postId); if(!p)return; DRAFT.donatePostId=postId; document.getElementById('donate-post-title').textContent=p.author+' — '+(p.text||'').slice(0,80); document.getElementById('don-amount').value='500'; document.getElementById('don-txid').value=''; openModal('donate-modal'); }
     function confirmDonation(){ const amt=Math.max(1,Number(document.getElementById('don-amount').value||0)); const method=document.getElementById('don-method').value,txid=document.getElementById('don-txid').value.trim(); const p=DB.posts.find(x=>x.id===DRAFT.donatePostId); if(!p)return; p.donatedTotal=(p.donatedTotal||0)+amt; const rec={id:'DN-'+Math.floor(100000+Math.random()*900000),postId:p.id,donorName:DB.user.name,donorPhone:DB.user.phone,amount:amt,method,txid,at:new Date().toLocaleString()}; DB.donations.unshift(rec); save(); closeModal('donate-modal'); renderFeed(); alert(`ধন্যবাদ! ডোনেশন রশিদ: ${rec.id}`); }
 
-    function addProduct(){ const u=DB.user; if(u.role!=='vendor')return; if(!canVendorSell(u))return alert('দোকান অনুমোদিত নয় বা মেয়াদ শেষ। অ্যাডমিনের অনুমোদন নিন।'); const name=document.getElementById('p-name').value.trim(),price=Number(document.getElementById('p-price').value||0),stock=Number(document.getElementById('p-stock').value||1); if(!name||price<=0)return alert('নাম ও দাম দিন।'); DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:DRAFT.prodImg||'',video:DRAFT.prodVideo||''}); if(!save()){ DB.products.shift(); return; } DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop(); }
+    async function addProduct(){
+      const u=DB.user; if(u.role!=='vendor')return; if(!canVendorSell(u))return alert('দোকান অনুমোদিত নয় বা মেয়াদ শেষ।');
+      const name=document.getElementById('p-name').value.trim(),price=Number(document.getElementById('p-price').value||0),stock=Number(document.getElementById('p-stock').value||1);
+      if(!name||price<=0)return alert('নাম ও দাম দিন।');
+      const imgUrl = DRAFT.prodImg ? await uploadMediaIfCloud(DRAFT.prodImg) : '';
+      const vidUrl = DRAFT.prodVideo ? await uploadMediaIfCloud(DRAFT.prodVideo) : '';
+      DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:imgUrl,video:vidUrl});
+      if(!CLOUD_CFG.enabled && !save()){ DB.products.shift(); return; }
+      DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop();
+    }
 
     function renderCheckoutPaymentInfo(){ const method=document.getElementById('pay-method').value; const box=document.getElementById('checkout-pay-box'); if(method==='COD (ক্যাশ অন ডেলিভারি)'||!DB.cart.length){ box.classList.add('hidden'); return; } const seller=DB.users.find(u=>u.phone===DB.cart[0].ownerPhone)||{}; const acc=seller.payAcc||'01711111111'; const fee=Number(DB.appSettings.deliveryFee||60); const total=DB.cart.reduce((s,x)=>s+x.price*x.qty,0)+fee; box.classList.remove('hidden'); box.innerHTML=`<div><strong>${esc(seller.shop||seller.name||'দোকান')}</strong> • ${esc(method)} নম্বর: <b>${esc(acc)}</b> • পাঠাতে হবে: <b>${fmt(total)}</b></div><button type="button" class="btn btn-sm" onclick="copyPayAcc('${esc(acc)}')">নম্বর কপি</button>`; }
     function copyPayAcc(acc){ if(navigator.clipboard)navigator.clipboard.writeText(acc).catch(()=>{}); alert('নম্বর কপি হয়েছে: '+acc); }
 
-    function renderShop(){ const fee=Number(DB.appSettings.deliveryFee||60); const count=DB.cart.reduce((s,x)=>s+x.qty,0); document.getElementById('cart-badge').textContent=count; document.getElementById('ord-badge').textContent=DB.orders.length; const visibleProducts = DB.products.filter(p => { const seller = DB.users.find(u => u.phone === p.ownerPhone); return !seller || canVendorSell(seller); }); document.getElementById('shop-grid').innerHTML = visibleProducts.length ? visibleProducts.map(p=>{ const avg=p.reviews&&p.reviews.length?(p.reviews.reduce((s,r)=>s+r.rating,0)/p.reviews.length).toFixed(1):''; const mediaHtml = p.video ? `<video src="${p.video}" muted playsinline></video>` : (p.img ? '' : '🛍️'); return `<div class="prod-card"><div class="prod-img" style="${!p.video&&p.img?`background-image:url('${p.img}')`:''}">${mediaHtml}</div><div class="prod-body"><div><small style="color:var(--primary);font-weight:700;">${esc(p.vendor)} • স্টক: ${p.stock} ${avg?`• ★${avg}`:''}</small><div style="font-weight:700;margin:4px 0;">${esc(p.name)}</div></div><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${fmt(p.price)}</strong><button class="btn btn-sm" ${p.stock<=0?'disabled':''} onclick="addCart(${p.id})">${p.stock<=0?'শেষ':'+ কার্ট'}</button></div></div></div>`; }).join('') : '<div class="card" style="color:var(--muted);">বর্তমানে অনুমোদিত কোনো সক্রিয় পণ্য নেই।</div>'; const sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0); document.getElementById('cart-list').innerHTML=DB.cart.length?DB.cart.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span>${esc(x.name)} (${fmt(x.price)})</span><div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},-1)">-</button><b>${x.qty}</b><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},1)">+</button></div></div>`).join('')+`<div style="margin-top:6px;">সাবটোটাল: ${fmt(sub)} | ডেলিভারি: ${fmt(fee)} | <strong>মোট: ${fmt(sub+fee)}</strong></div>`:'কার্ট খালি'; renderCheckoutPaymentInfo(); }
+    function renderShop(){ const fee=Number(DB.appSettings.deliveryFee||60); const count=DB.cart.reduce((s,x)=>s+x.qty,0); document.getElementById('cart-badge').textContent=count; document.getElementById('ord-badge').textContent=DB.orders.length; const visibleProducts = DB.products.filter(p => { const seller = DB.users.find(u => u.phone === p.ownerPhone); return !seller || canVendorSell(seller); }); document.getElementById('shop-grid').innerHTML = visibleProducts.length ? visibleProducts.map(p=>{ const avg=p.reviews&&p.reviews.length?(p.reviews.reduce((s,r)=>s+r.rating,0)/p.reviews.length).toFixed(1):''; const mediaHtml = p.video ? `<video src="${p.video}" muted preload="metadata" playsinline></video>` : (p.img ? '' : '🛍️'); return `<div class="prod-card"><div class="prod-img" style="${!p.video&&p.img?`background-image:url('${p.img}')`:''}">${mediaHtml}</div><div class="prod-body"><div><small style="color:var(--primary);font-weight:700;">${esc(p.vendor)} • স্টক: ${p.stock} ${avg?`• ★${avg}`:''}</small><div style="font-weight:700;margin:4px 0;">${esc(p.name)}</div></div><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${fmt(p.price)}</strong><button class="btn btn-sm" ${p.stock<=0?'disabled':''} onclick="addCart(${p.id})">${p.stock<=0?'শেষ':'+ কার্ট'}</button></div></div></div>`; }).join('') : '<div class="card" style="color:var(--muted);">বর্তমানে অনুমোদিত কোনো সক্রিয় পণ্য নেই।</div>'; const sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0); document.getElementById('cart-list').innerHTML=DB.cart.length?DB.cart.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span>${esc(x.name)} (${fmt(x.price)})</span><div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},-1)">-</button><b>${x.qty}</b><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},1)">+</button></div></div>`).join('')+`<div style="margin-top:6px;">সাবটোটাল: ${fmt(sub)} | ডেলিভারি: ${fmt(fee)} | <strong>মোট: ${fmt(sub+fee)}</strong></div>`:'কার্ট খালি'; renderCheckoutPaymentInfo(); }
     function addCart(id){ const p=DB.products.find(x=>x.id===id); if(!p||p.stock<=0)return; const seller=DB.users.find(u=>u.phone===p.ownerPhone); if(seller && !canVendorSell(seller)) return alert('এই দোকানটি এখনো অনুমোদিত নয় বা মেয়াদ শেষ।'); const ex=DB.cart.find(x=>x.id===id); if(ex){if(ex.qty<p.stock)ex.qty++;}else DB.cart.push({id:p.id,name:p.name,price:p.price,ownerPhone:p.ownerPhone,vendor:p.vendor,qty:1}); save(); renderShop(); }
     function chgQty(idx,d){ const x=DB.cart[idx]; if(!x)return; const p=DB.products.find(pr=>pr.id===x.id); x.qty+=d; if(x.qty<=0)DB.cart.splice(idx,1); else if(p&&x.qty>p.stock)x.qty=p.stock; save(); renderShop(); }
 
@@ -984,7 +1010,7 @@
     function setOrderTab(t){ ORDER_TAB=t; document.getElementById('tab-my-ord').classList.toggle('active',t==='mine'); document.getElementById('tab-ven-ord').classList.toggle('active',t==='vendor'); renderOrders(); }
     function renderOrders(){ const u=DB.user,isVendor=u.role==='vendor'; const venList=DB.orders.filter(o=>o.sellerPhone===u.phone); if(isVendor){const rev=venList.filter(o=>o.stage!=='Cancelled').reduce((s,o)=>s+Number(o.total||0),0);const done=venList.filter(o=>o.stage==='Delivered').length;document.getElementById('sales-kpi').innerHTML=`<div class="kpi"><small>মোট অর্ডার</small><b>${venList.length}</b></div><div class="kpi"><small>ডেলিভার্ড</small><b>${done}</b></div><div class="kpi"><small>মোট সেলস</small><b>${fmt(rev)}</b></div>`;} const list=ORDER_TAB==='vendor'?venList:DB.orders.filter(o=>o.buyerPhone===u.phone); document.getElementById('orders-list').innerHTML=list.length?list.map(o=>`<div class="box-row"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong>চালান: ${esc(o.id)}</strong><div><span class="pill ${o.paid?'pill-ok':'pill-ord'}">${o.paid?'Paid ✓':'Unpaid'}</span> <span class="pill ${o.stage==='Delivered'?'pill-ok':'pill-ord'}">${esc(o.stage)}</span></div></div>${renderStepper(o.stage)}<div style="font-size:.84rem;color:var(--muted);margin:4px 0;">ক্রেতা: <b>${esc(o.buyerName)}</b> (${esc(o.buyerPhone)}) • ঠিকানা: ${esc(o.address)}<br/>দোকান: ${esc(o.sellerName)} • পেমেন্ট: ${esc(o.pay)} ${o.txid?`(${esc(o.txid)})`:''} • কুরিয়ার: ${esc(o.courier||'নেই')} • ট্র্যাকিং: ${esc(o.tracking||'পেন্ডিং')}</div><div style="font-size:.82rem;color:var(--primary);">বিক্রেতার হিসাব: ${esc(o.sellerPay)}</div>${o.buyerStatusNote?`<div style="font-size:.82rem;color:#166534;margin-top:4px;">ক্রেতার স্ট্যাটাস: ${esc(o.buyerStatusNote)}</div>`:''}${o.proofImg?`<img class="proof-img" src="${o.proofImg}" alt="Delivery Proof" />`:''}<div style="margin-top:6px;"><strong>মোট: ${fmt(o.total)}</strong></div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">${ORDER_TAB==='mine'&&o.stage==='Pending'?`<button class="btn btn-danger btn-sm" onclick="cancelOrder('${o.id}')">বাতিল</button>`:''}${ORDER_TAB==='vendor'&&!o.paid?`<button class="btn btn-green btn-sm" onclick="confirmOrderPayment('${o.id}')">✓ পেমেন্ট কনফার্ম</button>`:''}<button class="btn btn-sm" style="background:var(--fb-blue);" onclick="openChatWithById('${esc(o.id)}','${ORDER_TAB==='vendor'?'vendor':'buyer'}')">💬 বার্তা পাঠান</button><button class="btn btn-ghost btn-sm" onclick="openInvoiceDoc('${o.id}')">🧾 চালান/রশিদ</button></div>${ORDER_TAB==='vendor'&&o.stage!=='Cancelled'?renderShippingControls(o):''}${ORDER_TAB==='mine'&&o.stage!=='Cancelled'&&!o.received?`<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><input class="inp" id="buyer-note-${o.id}" placeholder="পণ্য পাওয়ার স্ট্যাটাস নোট (ঐচ্ছিক)" style="flex:1;min-width:180px;margin:0;" /><button class="btn btn-green btn-sm" onclick="confirmReceived('${o.id}')">পণ্য পেয়েছি</button></div>`:''}${ORDER_TAB==='mine'&&o.received&&!o.review?`<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"><select class="inp" id="rev-r-${o.id}" style="width:110px;margin:0;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select><input class="inp" id="rev-t-${o.id}" placeholder="রিভিউ লিখুন..." style="flex:1;min-width:160px;margin:0;" /><button class="btn btn-sm" onclick="submitReview('${o.id}')">রিভিউ দিন</button></div>`:''}${o.review?`<div style="margin-top:8px;font-size:.82rem;color:#166534;">★ ${o.review.rating}/5 — ${esc(o.review.note||'ধন্যবাদ')}</div>`:''}</div>`).join(''):'<div style="color:var(--muted);">কোনো অর্ডার নেই।</div>'; }
 
-    function submitRenewalRequest(){ const u=DB.user; if(!document.getElementById('ed-contract-agree').checked)return alert('আগে চুক্তিপত্রের শর্তে টিক দিন।'); const days=Math.max(1,Number(document.getElementById('ren-days').value||30)),amount=Math.max(0,Number(document.getElementById('ren-amount').value||0)),txid=document.getElementById('ren-txid').value.trim(); u.contractSigned=true; u.contractAt=new Date().toLocaleDateString(); DB.renewals.unshift({id:'RN-'+Math.floor(1000+Math.random()*9000),phone:u.phone,shop:u.shop||u.name,days,amount,txid,status:'Pending',at:new Date().toLocaleString()}); const i=DB.users.findIndex(x=>x.phone===u.phone); if(i>=0)DB.users[i]=u; document.getElementById('ren-txid').value=''; save(); initApp(); alert('রেনুয়াল রিকোয়েস্ট পাঠানো হয়েছে। অ্যাডমিন কনফার্ম করলে মেয়াদ বাড়বে।'); }
+    function submitRenewalRequest(){ const u=DB.user; if(!document.getElementById('ed-contract-agree').checked)return alert('আগে চুক্তিপত্রের শর্তে টিক দিন।'); const days=Math.max(1,Number(document.getElementById('ren-days').value||30)),amount=Math.max(0,Number(document.getElementById('ren-amount').value||0)),txid=document.getElementById('ren-txid').value.trim(); u.contractSigned=true; u.contractAt=new Date().toLocaleDateString(); DB.renewals.unshift({id:'RN-'+Math.floor(1000+Math.random()*9000),phone:u.phone,shop:u.shop||u.name,days,amount,txid,status:'Pending',at:new Date().toLocaleString()}); const i=DB.users.findIndex(x=>x.phone===u.phone); if(i>=0)DB.users[i]=u; document.getElementById('ren-txid').value=''; save(); initApp(); alert('রেনুয়াল রিকোয়েস্ট পাঠানো হয়েছে।'); }
     function saveProfile(){ const u=DB.user; u.name=document.getElementById('ed-name').value.trim()||u.name; u.phone=document.getElementById('ed-phone').value.trim()||u.phone; u.address=document.getElementById('ed-addr').value.trim(); if(DRAFT.edAv==='__CLEAR__')u.avatar='';else if(DRAFT.edAv)u.avatar=DRAFT.edAv; if(DRAFT.edCv==='__CLEAR__')u.cover='';else if(DRAFT.edCv)u.cover=DRAFT.edCv; if(u.role==='vendor'){u.shop=document.getElementById('ed-shop').value.trim()||u.shop;u.payType=document.getElementById('ed-pay-type').value;u.payAcc=document.getElementById('ed-pay-acc').value.trim();u.contractSigned=document.getElementById('ed-contract-agree').checked;if(u.contractSigned&&!u.contractAt)u.contractAt=new Date().toLocaleDateString();} const i=DB.users.findIndex(x=>x.phone===u.phone); if(i>=0)DB.users[i]=u; save(); initApp(); alert('প্রোফাইল সেভ হয়েছে।'); }
     function openPwdModal(){['old-pwd','new-pwd'].forEach(id=>document.getElementById(id).value='');document.getElementById('new-pwd-hint').textContent='';openModal('pwd-modal');}
     function changePassword(){const o=document.getElementById('old-pwd').value,n=document.getElementById('new-pwd').value;if(o!==DB.user.pass)return alert('বর্তমান পাসওয়ার্ড ভুল।');if(!isStrong(n))return alert('স্ট্রং পাসওয়ার্ড দিন।');DB.user.pass=n;const i=DB.users.findIndex(x=>x.phone===DB.user.phone);if(i>=0)DB.users[i].pass=n;save();closeModal('pwd-modal');alert('পাসওয়ার্ড বদলানো হয়েছে।');}
@@ -995,60 +1021,21 @@
     function revokeVendorShop(phone){ const u=DB.users.find(x=>x.phone===phone); if(!u)return; u.vendorApproved=false; if(DB.user&&DB.user.phone===phone)DB.user={...u}; save(); renderAdminTab('rentals'); renderShop(); if(DB.user&&DB.user.phone===phone)initApp(); alert('দোকানের অনুমোদন স্থগিত করা হয়েছে।'); }
 
     function renderMediaPreview(imgId, vidId, labelId, imgUrl, vidUrl, name){
-      const imgEl = document.getElementById(imgId);
-      const vidEl = document.getElementById(vidId);
-      const lblEl = document.getElementById(labelId);
-      if (vidUrl) {
-        if (imgEl) { imgEl.src=''; imgEl.style.display='none'; }
-        if (vidEl) { vidEl.src=vidUrl; vidEl.style.display='block'; vidEl.load(); }
-        if (lblEl) lblEl.textContent = '🎥 ' + (name||'ভিডিও');
-      } else if (imgUrl) {
-        if (vidEl) { vidEl.pause(); vidEl.src=''; vidEl.style.display='none'; }
-        if (imgEl) { imgEl.src=imgUrl; imgEl.style.display='block'; }
-        if (lblEl) lblEl.textContent = '🖼️ ' + (name||'ছবি');
-      } else {
-        if (vidEl) { vidEl.pause(); vidEl.src=''; vidEl.style.display='none'; }
-        if (imgEl) { imgEl.src=''; imgEl.style.display='none'; }
-        if (lblEl) lblEl.textContent = 'কোনো ছবি/ভিডিও নির্বাচন করা হয়নি';
-      }
+      const imgEl = document.getElementById(imgId), vidEl = document.getElementById(vidId), lblEl = document.getElementById(labelId);
+      if (vidUrl) { if (imgEl) { imgEl.src=''; imgEl.style.display='none'; } if (vidEl) { vidEl.src=vidUrl; vidEl.style.display='block'; vidEl.load(); } if (lblEl) lblEl.textContent = '🎥 ' + (name||'ভিডিও'); }
+      else if (imgUrl) { if (vidEl) { vidEl.pause(); vidEl.src=''; vidEl.style.display='none'; } if (imgEl) { imgEl.src=imgUrl; imgEl.style.display='block'; } if (lblEl) lblEl.textContent = '🖼️ ' + (name||'ছবি'); }
+      else { if (vidEl) { vidEl.pause(); vidEl.src=''; vidEl.style.display='none'; } if (imgEl) { imgEl.src=''; imgEl.style.display='none'; } if (lblEl) lblEl.textContent = 'কোনো ছবি/ভিডিও নির্বাচন করা হয়নি'; }
     }
 
-    function onAdmProdMediaPicked(e){
-      readMediaFile(e, m => {
-        DRAFT.admProdImg = m.kind==='image' ? m.url : '';
-        DRAFT.admProdVideo = m.kind==='video' ? m.url : '';
-        DRAFT.admProdName = m.name;
-        renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', DRAFT.admProdImg, DRAFT.admProdVideo, DRAFT.admProdName);
-      });
-    }
-    function clearAdmProdPhoto(){
-      DRAFT.admProdImg=''; DRAFT.admProdVideo=''; DRAFT.admProdName='';
-      ['f-adm-p-gallery','f-adm-p-photo-cam','f-adm-p-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-      renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', '', '', '');
-    }
+    function onAdmProdMediaPicked(e){ readMediaFile(e, m => { DRAFT.admProdImg = m.kind==='image' ? m.url : ''; DRAFT.admProdVideo = m.kind==='video' ? m.url : ''; DRAFT.admProdName = m.name; renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', DRAFT.admProdImg, DRAFT.admProdVideo, DRAFT.admProdName); }); }
+    function clearAdmProdPhoto(){ DRAFT.admProdImg=''; DRAFT.admProdVideo=''; DRAFT.admProdName=''; ['f-adm-p-gallery','f-adm-p-photo-cam','f-adm-p-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', '', '', ''); }
 
-    function onFndMediaPicked(e){
-      readMediaFile(e, m => {
-        DRAFT.fndImg = m.kind==='image' ? m.url : '';
-        DRAFT.fndVideo = m.kind==='video' ? m.url : '';
-        DRAFT.fndName = m.name;
-        const box = document.getElementById('adm-fnd-preview-box');
-        if (box) box.classList.remove('hidden');
-        renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', DRAFT.fndImg, DRAFT.fndVideo, DRAFT.fndName);
-      });
-    }
-    function clearFndMedia(){
-      DRAFT.fndImg=''; DRAFT.fndVideo=''; DRAFT.fndName='';
-      ['f-fnd-gallery','f-fnd-photo-cam','f-fnd-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-      const box = document.getElementById('adm-fnd-preview-box');
-      if (box) box.classList.add('hidden');
-      renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', '', '', '');
-    }
+    function onFndMediaPicked(e){ readMediaFile(e, m => { DRAFT.fndImg = m.kind==='image' ? m.url : ''; DRAFT.fndVideo = m.kind==='video' ? m.url : ''; DRAFT.fndName = m.name; const box = document.getElementById('adm-fnd-preview-box'); if (box) box.classList.remove('hidden'); renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', DRAFT.fndImg, DRAFT.fndVideo, DRAFT.fndName); }); }
+    function clearFndMedia(){ DRAFT.fndImg=''; DRAFT.fndVideo=''; DRAFT.fndName=''; ['f-fnd-gallery','f-fnd-photo-cam','f-fnd-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); const box = document.getElementById('adm-fnd-preview-box'); if (box) box.classList.add('hidden'); renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', '', '', ''); }
     function setQuickFndPost(txt){ const ta=document.getElementById('adm-fnd-txt'); if(ta && !ta.value.trim()) ta.value=txt; if(ta) ta.focus(); }
 
     function renderAdminTab(tab){
-      ACTIVE_ADMIN_TAB = tab;
-      renderAdminKPIs();
+      ACTIVE_ADMIN_TAB = tab; renderAdminKPIs();
       const box = document.getElementById('admin-tab-content');
       document.querySelectorAll('.admin-nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
 
@@ -1147,7 +1134,14 @@
       }
     }
 
-    function addFoundationPost(){const t=document.getElementById('adm-fnd-txt').value.trim();if(!t&&!DRAFT.fndImg&&!DRAFT.fndVideo)return alert('পোস্টের লেখা, ছবি বা ভিডিও দিন।');DB.posts.unshift({id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:DRAFT.fndImg||'',video:DRAFT.fndVideo||'',likes:0,liked:false,shares:0,donatedTotal:0,comments:[]});if(!save()){DB.posts.shift();return;}clearFndMedia();renderAdminTab('posts');renderFeed();alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');}
+    async function addFoundationPost(){
+      const t=document.getElementById('adm-fnd-txt').value.trim(); if(!t&&!DRAFT.fndImg&&!DRAFT.fndVideo)return alert('পোস্টের লেখা, ছবি বা ভিডিও দিন।');
+      const imgUrl = DRAFT.fndImg ? await uploadMediaIfCloud(DRAFT.fndImg) : '';
+      const vidUrl = DRAFT.fndVideo ? await uploadMediaIfCloud(DRAFT.fndVideo) : '';
+      const post = {id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
+      DB.posts.unshift(post); if(!CLOUD_CFG.enabled && !save()){DB.posts.shift();return;}
+      await syncPostToSupabase(post); clearFndMedia(); renderAdminTab('posts'); renderFeed(); alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');
+    }
     function approveRenewal(rid){const r=DB.renewals.find(x=>x.id===rid);if(!r||r.status!=='Pending')return;const u=DB.users.find(x=>x.phone===r.phone);if(!u)return;u.vendorApproved=true;u.rentUntil=Math.max(Date.now(),u.rentUntil||0)+Number(r.days||30)*864e5;r.status='Approved';if(DB.user&&DB.user.phone===u.phone)DB.user={...u};save();renderAdminTab('renewals');if(DB.user&&DB.user.phone===u.phone)initApp();alert('রেনুয়াল কনফার্ম হয়েছে।');}
     function toggleFreeRent(phone){const u=DB.users.find(x=>x.phone===phone);if(!u)return;u.isFreeRent=!u.isFreeRent;if(u.isFreeRent)u.vendorApproved=true;if(DB.user&&DB.user.phone===phone)DB.user={...u};save();renderAdminTab('rentals');renderShop();if(DB.user&&DB.user.phone===phone)initApp();}
     function saveAppSettings(){DB.appSettings.name=document.getElementById('cfg-name').value.trim()||'আল মুসাফিরুন';DB.appSettings.deliveryFee=Math.max(0,Number(document.getElementById('cfg-fee').value||0));DB.appSettings.primary=document.getElementById('cfg-color').value||'#0f766e';if(DRAFT.logoImg){DB.appSettings.logo=DRAFT.logoImg;DRAFT.logoImg='';}save();applyBranding();renderShop();alert('সেভ হয়েছে।');}
@@ -1155,50 +1149,27 @@
     function extendRent(phone,d){const u=DB.users.find(x=>x.phone===phone);if(!u)return;u.vendorApproved=true;u.rentUntil=Math.max(Date.now(),u.rentUntil||0)+d*864e5;if(DB.user&&DB.user.phone===phone)DB.user={...u};save();renderAdminTab('rentals');if(DB.user&&DB.user.phone===phone)initApp();}
     function banUser(phone){const u=DB.users.find(x=>x.phone===phone);if(!u)return;u.status=u.status==='BANNED'?'ACTIVE':'BANNED';save();renderAdminTab('users');}
     function delPost(id){DB.posts=DB.posts.filter(p=>p.id!==id);save();renderAdminTab('posts');renderFeed();}
-    function addPersonalProd(){
-      const n=document.getElementById('adm-p-name').value.trim();
-      const p=Number(document.getElementById('adm-p-price').value||0);
-      const st=Math.max(1,Number(document.getElementById('adm-p-stock')?.value||50));
+    async function addPersonalProd(){
+      const n=document.getElementById('adm-p-name').value.trim(),p=Number(document.getElementById('adm-p-price').value||0),st=Math.max(1,Number(document.getElementById('adm-p-stock')?.value||50));
       if(!n||p<=0)return alert('পণ্যের নাম ও সঠিক দাম দিন।');
-      DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:DRAFT.admProdImg||'',video:DRAFT.admProdVideo||''});
-      if(!save()){DB.products.shift();return;}
-      renderShop(); clearAdmProdPhoto();
-      document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value='';
-      alert('পার্সোনাল শপে যুক্ত হয়েছে।');
+      const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : '';
+      const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : '';
+      DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:imgUrl,video:vidUrl});
+      if(!CLOUD_CFG.enabled && !save()){DB.products.shift();return;}
+      renderShop(); clearAdmProdPhoto(); document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value=''; alert('পার্সোনাল শপে যুক্ত হয়েছে।');
     }
     function saveAdminPin(){const p=document.getElementById('adm-new-pin').value;if(!isStrong(p))return alert('স্ট্রং PIN দিন।');DB.adminPin=p;save();alert('Admin PIN আপডেট হয়েছে।');}
 
     (function setupPWA(){
-      const manifest = {
-        name: (DB.appSettings && DB.appSettings.name) || 'আল মুসাফিরুন',
-        short_name: 'আল মুসাফিরুন',
-        start_url: './', scope: './', display: 'standalone',
-        background_color: '#eef2f6',
-        theme_color: (DB.appSettings && DB.appSettings.primary) || '#0f766e',
-        icons: [{ src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }]
-      };
-      const mLink = document.getElementById('pwa-manifest');
-      if (mLink) mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
-      if ('serviceWorker' in navigator) {
-        const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',e=>{});";
-        const blob = new Blob([swCode], { type: 'text/javascript' });
-        navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
-      }
+      const manifest = { name: (DB.appSettings && DB.appSettings.name) || 'আল মুসাফিরুন', short_name: 'আল মুসাফিরুন', start_url: './', scope: './', display: 'standalone', background_color: '#eef2f6', theme_color: (DB.appSettings && DB.appSettings.primary) || '#0f766e', icons: [{ src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }] };
+      const mLink = document.getElementById('pwa-manifest'); if (mLink) mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+      if ('serviceWorker' in navigator) { const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',e=>{});"; navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'text/javascript' }))).catch(()=>{}); }
     })();
 
     const ORDER_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
     function sendOrderToSheet(order) {
       if (!ORDER_SHEET_URL || ORDER_SHEET_URL.includes('YOUR_COPIED_WEB_APP_URL_HERE')) return Promise.resolve(false);
-      return fetch(ORDER_SHEET_URL, {
-        method: 'POST', mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          orderId: order.id || ('ORD-' + Date.now()),
-          name: order.name || '', phone: order.phone || '', address: order.address || '',
-          items: Array.isArray(order.items) ? order.items.join(', ') : (order.items || ''),
-          total: order.total || 0, note: order.note || '', status: 'Pending'
-        })
-      }).then(() => true).catch(() => false);
+      return fetch(ORDER_SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ orderId: order.id || ('ORD-' + Date.now()), name: order.name || '', phone: order.phone || '', address: order.address || '', items: Array.isArray(order.items) ? order.items.join(', ') : (order.items || ''), total: order.total || 0, note: order.note || '', status: 'Pending' }) }).then(() => true).catch(() => false);
     }
 
     initApp();
