@@ -88,7 +88,16 @@
     .composer-preview img, .composer-preview video { width: 100%; max-height: 280px; object-fit: cover; display: block; background: #0f172a; }
     .composer-preview-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; font-size: 0.8rem; color: var(--muted); background: #fff; border-top: 1px solid var(--line); }
 
-    .post-author { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .post-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+    .post-author { display: flex; align-items: center; gap: 10px; margin-bottom: 0; }
+    .post-menu-wrap { position: relative; }
+    .post-menu-btn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 1.1rem; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .post-menu-btn:hover { background: #e2e8f0; }
+    .post-menu-list { position: absolute; right: 0; top: 40px; min-width: 170px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 6px; z-index: 60; display: flex; flex-direction: column; gap: 2px; }
+    .post-menu-item { width: 100%; text-align: left; border: none; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+    .post-menu-item:hover { background: var(--surface-2); }
+    .post-menu-item.danger { color: var(--danger); }
+
     .avatar-sm { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #cbd5e1; }
     .post-body { font-size: 0.95rem; line-height: 1.55; white-space: pre-line; margin-bottom: 10px; }
     .post-img, .post-video { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; background: #0f172a; }
@@ -619,7 +628,7 @@
       fndImg:'', fndVideo:'', fndName:'',
       regAv:'', regCv:'', regGps:null, edAv:'', edCv:'', donatePostId:null, proofOrderId:null
     };
-    let ORDER_TAB = 'mine', LOGO_TAPS = 0, LOGO_TIMER = null, ADMIN_AUTHED = false, ACTIVE_ADMIN_TAB = 'rentals', POST_LIMIT = 15;
+    let ORDER_TAB = 'mine', LOGO_TAPS = 0, LOGO_TIMER = null, ADMIN_AUTHED = false, ACTIVE_ADMIN_TAB = 'rentals', ADM_SHOP_SUBTAB = 'personal', POST_LIMIT = 15, OPEN_POST_MENU_ID = null;
     const OPEN_CMTS = {};
 
     const isStrong = p => typeof p==='string' && p.length>=8 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
@@ -661,6 +670,10 @@
     const openModal = id => { if (id === 'admin-modal') { openAdminPage(); return; } document.getElementById(id).classList.remove('hidden'); };
     const closeModal = id => { if (id === 'admin-modal') { closeAdminPage(); return; } document.getElementById(id).classList.add('hidden'); };
 
+    document.addEventListener('click', () => {
+      if (OPEN_POST_MENU_ID !== null) { OPEN_POST_MENU_ID = null; renderFeed(); }
+    });
+
     async function dataUrlToBlob(dataUrl) {
       const parts = dataUrl.split(',');
       const mimeMatch = parts[0].match(/:(.*?);/);
@@ -688,9 +701,7 @@
       try {
         const res = await fetch(endpoint, { method: 'POST', body: fd, signal: ctrl.signal });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.secure_url) {
-          throw new Error(json.error?.message || `Cloudinary ${res.status}`);
-        }
+        if (!res.ok || !json.secure_url) throw new Error(json.error?.message || `Cloudinary ${res.status}`);
         return json.secure_url;
       } finally {
         clearTimeout(timer);
@@ -700,27 +711,16 @@
     async function uploadMediaIfCloud(dataUrl) {
       if (!CLOUD_CFG.enabled || !dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
       const blob = await dataUrlToBlob(dataUrl);
-
       if (CLOUD_CFG.cloudinary && CLOUD_CFG.cloudinary.enabled) {
-        try {
-          return await uploadToCloudinary(dataUrl, blob);
-        } catch (err) {
-          console.warn('Cloudinary fallback:', err);
-          if (!CLOUD_CFG.cloudinary.fallbackToSupabaseStorage) return dataUrl;
-        }
+        try { return await uploadToCloudinary(dataUrl, blob); }
+        catch (err) { console.warn('Cloudinary fallback:', err); if (!CLOUD_CFG.cloudinary.fallbackToSupabaseStorage) return dataUrl; }
       }
-
       const ext = (blob.type && blob.type.split('/')[1]) || 'bin';
       const path = `uploads/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
       const endpoint = `${CLOUD_CFG.supabaseUrl}/storage/v1/object/${CLOUD_CFG.mediaBucket}/${path}`;
       const up = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          'apikey': CLOUD_CFG.supabaseAnonKey,
-          'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}`,
-          'Content-Type': blob.type || 'application/octet-stream',
-          'x-upsert': 'true'
-        },
+        headers: { 'apikey': CLOUD_CFG.supabaseAnonKey, 'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}`, 'Content-Type': blob.type || 'application/octet-stream', 'x-upsert': 'true' },
         body: blob
       }).catch(() => null);
       if (!up || !up.ok) return dataUrl;
@@ -731,20 +731,8 @@
       if (!CLOUD_CFG.enabled) return false;
       const res = await fetch(`${CLOUD_CFG.supabaseUrl}/rest/v1/posts`, {
         method: 'POST',
-        headers: {
-          'apikey': CLOUD_CFG.supabaseAnonKey,
-          'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({
-          author: post.author,
-          role: post.role,
-          is_foundation: !!post.isFoundation,
-          text: post.text || '',
-          img_url: post.img || '',
-          video_url: post.video || ''
-        })
+        headers: { 'apikey': CLOUD_CFG.supabaseAnonKey, 'Authorization': `Bearer ${CLOUD_CFG.supabaseAnonKey}`, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ author: post.author, role: post.role, is_foundation: !!post.isFoundation, text: post.text || '', img_url: post.img || '', video_url: post.video || '' })
       }).catch(() => null);
       return !!(res && res.ok);
     }
@@ -758,10 +746,9 @@
       const rows = await res.json().catch(()=>[]);
       if (Array.isArray(rows) && rows.length) {
         const remotePosts = rows.map(r => ({
-          id: r.id, author: r.author, avatar: '', role: r.role || 'customer',
-          isFoundation: !!r.is_foundation, text: r.text || '', img: r.img_url || '',
-          video: r.video_url || '', likes: r.likes || 0, liked: false, shares: r.shares || 0,
-          donatedTotal: r.donated_total || 0, comments: []
+          id: r.id, author: r.author, avatar: '', role: r.role || 'customer', isFoundation: !!r.is_foundation,
+          text: r.text || '', img: r.img_url || '', video: r.video_url || '', likes: r.likes || 0, liked: false,
+          shares: r.shares || 0, donatedTotal: r.donated_total || 0, comments: []
         }));
         const localOnly = (DB.posts || []).filter(p => !remotePosts.some(rp => rp.text === p.text && rp.author === p.author && (rp.img_url || rp.img) === p.img));
         DB.posts = [...localOnly, ...remotePosts];
@@ -770,15 +757,12 @@
 
     function pickCompressed(e, cb, maxW=800){
       const f = e.target.files && e.target.files[0]; if(!f)return;
-      const fileName = f.name || 'photo.jpg';
-      const r = new FileReader();
+      const fileName = f.name || 'photo.jpg', r = new FileReader();
       r.onload = ev => {
         const img = new Image();
         img.onload = () => {
-          const s = Math.min(1, maxW / img.width);
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(img.width*s));
-          c.height = Math.max(1, Math.round(img.height*s));
+          const s = Math.min(1, maxW / img.width), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width*s)); c.height = Math.max(1, Math.round(img.height*s));
           c.getContext('2d').drawImage(img,0,0,c.width,c.height);
           cb(c.toDataURL('image/jpeg', 0.78), fileName);
         };
@@ -790,17 +774,9 @@
     function readMediaFile(e, cb, maxMb=6){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       if (f.type && f.type.startsWith('video/')) {
-        if (!CLOUD_CFG.enabled && f.size > maxMb * 1024 * 1024) {
-          alert(`লোকাল মোডে ভিডিও ${maxMb}MB-এর মধ্যে রাখুন।`);
-          e.target.value = '';
-          return;
-        }
-        const r = new FileReader();
-        r.onload = ev => cb({ kind:'video', url:ev.target.result, name:f.name||'video.mp4' });
-        r.readAsDataURL(f);
-      } else {
-        pickCompressed(e, (url, name) => cb({ kind:'image', url, name }), 800);
-      }
+        if (!CLOUD_CFG.enabled && f.size > maxMb * 1024 * 1024) { alert(`লোকাল মোডে ভিডিও ${maxMb}MB-এর মধ্যে রাখুন।`); e.target.value = ''; return; }
+        const r = new FileReader(); r.onload = ev => cb({ kind:'video', url:ev.target.result, name:f.name||'video.mp4' }); r.readAsDataURL(f);
+      } else { pickCompressed(e, (url, name) => cb({ kind:'image', url, name }), 800); }
     }
 
     function openCreateStory(){ DRAFT.storyImg=''; DRAFT.storyBg='linear-gradient(135deg,#0f766e,#1877f2)'; ['f-story-gallery','f-story-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('story-txt').value=''; document.getElementById('story-prev-txt').textContent='আপনার স্টোরি এখানে দেখাবে'; document.getElementById('story-prev-box').style.backgroundImage=DRAFT.storyBg; openModal('create-story-modal'); }
@@ -815,16 +791,11 @@
     function setRegPhoto(kind, u){ if(kind==='av'){ DRAFT.regAv=u; document.getElementById('reg-av-prev').src=u; } else { DRAFT.regCv=u; document.getElementById('reg-cv-prev').src=u; } }
     function handlePostMedia(e){
       readMediaFile(e, m => {
-        DRAFT.postImg = m.kind==='image' ? m.url : '';
-        DRAFT.postVideo = m.kind==='video' ? m.url : '';
-        DRAFT.postFileName = m.name;
-        const imgEl = document.getElementById('post-preview-img');
-        const vidEl = document.getElementById('post-preview-vid');
-        imgEl.classList.toggle('hidden', m.kind!=='image');
-        vidEl.classList.toggle('hidden', m.kind!=='video');
+        DRAFT.postImg = m.kind==='image' ? m.url : ''; DRAFT.postVideo = m.kind==='video' ? m.url : ''; DRAFT.postFileName = m.name;
+        const imgEl = document.getElementById('post-preview-img'), vidEl = document.getElementById('post-preview-vid');
+        imgEl.classList.toggle('hidden', m.kind!=='image'); vidEl.classList.toggle('hidden', m.kind!=='video');
         if (m.kind==='image') imgEl.src = m.url; else { vidEl.src = m.url; vidEl.load(); }
-        document.getElementById('post-file-label').textContent = m.name;
-        document.getElementById('post-preview-box').classList.remove('hidden');
+        document.getElementById('post-file-label').textContent = m.name; document.getElementById('post-preview-box').classList.remove('hidden');
       });
     }
     function clearPostPhoto(){
@@ -833,14 +804,7 @@
       const vidEl=document.getElementById('post-preview-vid'); if(vidEl){vidEl.pause();vidEl.src='';}
       document.getElementById('post-preview-box').classList.add('hidden');
     }
-    function handleProdMedia(e){
-      readMediaFile(e, m => {
-        DRAFT.prodImg = m.kind==='image' ? m.url : '';
-        DRAFT.prodVideo = m.kind==='video' ? m.url : '';
-        DRAFT.prodFileName = m.name;
-        document.getElementById('prod-file-label').textContent = (m.kind==='video'?'🎥 ':'🖼️ ') + m.name;
-      });
-    }
+    function handleProdMedia(e){ readMediaFile(e, m => { DRAFT.prodImg = m.kind==='image' ? m.url : ''; DRAFT.prodVideo = m.kind==='video' ? m.url : ''; DRAFT.prodFileName = m.name; document.getElementById('prod-file-label').textContent = (m.kind==='video'?'🎥 ':'🖼️ ') + m.name; }); }
     function setQuickPost(txt){ const ta=document.getElementById('post-text'); if(!ta.value.trim()) ta.value=txt; ta.focus(); }
 
     function openRegModal(){ document.getElementById('reg-form').reset(); DRAFT.regAv=''; DRAFT.regCv=''; DRAFT.regGps=null; ['reg-name','reg-phone','reg-email','reg-address','reg-pass'].forEach(id=>document.getElementById(id).value=''); document.getElementById('reg-role').value='customer'; document.getElementById('reg-av-prev').src=DEF_AV; document.getElementById('reg-cv-prev').src=DEF_CV; document.getElementById('reg-gps-txt').textContent='GPS লোকেশন (ঐচ্ছিক): নেওয়া হয়নি'; const h=document.getElementById('reg-pwd-hint'); h.textContent='শক্তি: এখনো দেওয়া হয়নি'; h.style.color='var(--muted)'; openModal('reg-modal'); }
@@ -859,41 +823,27 @@
     const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
     let ADMIN_OTP_PENDING = false;
 
-    function isAdminOtpValid() {
-      const exp = Number(sessionStorage.getItem('adminOtpExp') || 0);
-      return sessionStorage.getItem('adminAuthOk') === '1' && Date.now() < exp;
-    }
-
-    function openAdminPage() {
-      document.getElementById('admin-page').classList.remove('hidden');
-      if (isAdminOtpValid()) ADMIN_AUTHED = true;
-      syncAdminModalUI();
-    }
+    function isAdminOtpValid() { const exp = Number(sessionStorage.getItem('adminOtpExp') || 0); return sessionStorage.getItem('adminAuthOk') === '1' && Date.now() < exp; }
+    function openAdminPage() { document.getElementById('admin-page').classList.remove('hidden'); if (isAdminOtpValid()) ADMIN_AUTHED = true; syncAdminModalUI(); }
     function closeAdminPage() { document.getElementById('admin-page').classList.add('hidden'); }
-
     function syncAdminOtpUI() {
       const otpInp = document.getElementById('admin-otp-inp'), btn = document.getElementById('admin-unlock-btn'), resend = document.getElementById('admin-resend-btn'), hint = document.getElementById('admin-lock-hint');
-      if (otpInp) otpInp.classList.toggle('hidden', !ADMIN_OTP_PENDING);
-      if (resend) resend.classList.toggle('hidden', !ADMIN_OTP_PENDING);
+      if (otpInp) otpInp.classList.toggle('hidden', !ADMIN_OTP_PENDING); if (resend) resend.classList.toggle('hidden', !ADMIN_OTP_PENDING);
       if (btn) btn.textContent = ADMIN_OTP_PENDING ? 'OTP যাচাই ও লগইন' : 'OTP পাঠান';
       if (hint) hint.textContent = ADMIN_OTP_PENDING ? 'ইমেইলে পাঠানো ৬-সংখ্যার OTP কোড দিন:' : 'গোপন PIN দিন (OTP ইমেইলে পাঠানো হবে):';
     }
-
     function renderAdminKPIs() {
       const kpi = document.getElementById('admin-kpi-grid'); if (!kpi) return;
       const vendors = DB.users.filter(u => u.role === 'vendor').length;
       const donTotal = DB.donations.reduce((s, d) => s + Number(d.amount || 0), 0);
       kpi.innerHTML = `<div class="kpi"><small>রেন্টাল দোকান</small><b>${vendors}</b></div><div class="kpi"><small>মোট অর্ডার</small><b>${DB.orders.length}</b></div><div class="kpi"><small>মোট ডোনেশন</small><b>${fmt(donTotal)}</b></div><div class="kpi"><small>মোট সদস্য</small><b>${DB.users.length}</b></div>`;
     }
-
     function syncAdminModalUI() {
       const l = document.getElementById('admin-lock'), b = document.getElementById('admin-body');
-      if (l) l.classList.toggle('hidden', ADMIN_AUTHED);
-      if (b) b.classList.toggle('hidden', !ADMIN_AUTHED);
+      if (l) l.classList.toggle('hidden', ADMIN_AUTHED); if (b) b.classList.toggle('hidden', !ADMIN_AUTHED);
       syncAdminOtpUI();
       if (ADMIN_AUTHED) { renderAdminKPIs(); const t = document.getElementById('admin-tab-content'); if (t && !t.innerHTML.trim()) renderAdminTab(ACTIVE_ADMIN_TAB || 'rentals'); }
     }
-
     function handleLogoTap() {
       LOGO_TAPS++; clearTimeout(LOGO_TIMER); LOGO_TIMER = setTimeout(() => { LOGO_TAPS = 0; }, 1400);
       if (LOGO_TAPS >= 5) {
@@ -906,14 +856,12 @@
         const pinEl = document.getElementById('admin-pin-inp'); if (pinEl) { pinEl.value = ''; pinEl.focus(); }
       }
     }
-
     async function sendAdminOtpRequest(pin) {
       const err = document.getElementById('admin-err');
       const res = await fetch(ADMIN_OTP_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sendAdminOtp', pin }) }).then(r => r.json()).catch(() => null);
       if (!res || !res.ok) { if (err) { err.style.color = '#dc2626'; err.textContent = (res && res.message) || 'OTP পাঠানো যায়নি।'; } return false; }
       ADMIN_OTP_PENDING = true; syncAdminOtpUI();
-      if (err) { err.style.color = '#16a34a'; err.textContent = 'ইমেইলে OTP পাঠানো হয়েছে। কোডটি দিন।'; }
-      return true;
+      if (err) { err.style.color = '#16a34a'; err.textContent = 'ইমেইলে OTP পাঠানো হয়েছে। কোডটি দিন।'; } return true;
     }
     async function resendAdminOtp() { const pin = (document.getElementById('admin-pin-inp')?.value || '').trim(); if (!pin) return alert('আগে PIN দিন।'); await sendAdminOtpRequest(pin); }
     async function unlockAdmin() {
@@ -926,7 +874,6 @@
       ADMIN_AUTHED = true; ADMIN_OTP_PENDING = false; sessionStorage.setItem('adminAuthOk', '1'); sessionStorage.setItem('adminOtpExp', String(Date.now() + 30 * 60 * 1000));
       if (err) err.textContent = ''; syncAdminModalUI(); renderAdminTab('rentals');
     }
-
     function logoutAdmin() { ADMIN_AUTHED = false; ADMIN_OTP_PENDING = false; sessionStorage.removeItem('adminAuthOk'); sessionStorage.removeItem('adminOtpExp'); ['admin-pin-inp','admin-otp-inp'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); const tabEl = document.getElementById('admin-tab-content'); if (tabEl) tabEl.innerHTML = ''; syncAdminModalUI(); }
 
     function handleLogin(e){ e.preventDefault(); const k=document.getElementById('login-key').value.trim().toLowerCase(),p=document.getElementById('login-pass').value; const u=DB.users.find(x=>(x.phone.toLowerCase()===k||x.email.toLowerCase()===k)&&x.pass===p); if(!u)return alert('তথ্য সঠিক নয়।'); if(u.status==='BANNED')return alert('অ্যাকাউন্টটি বাতিল/ব্যান করা হয়েছে।'); DB.user=u; save(); initApp(); }
@@ -983,35 +930,20 @@
       try {
         const imgUrl = DRAFT.postImg ? await uploadMediaIfCloud(DRAFT.postImg) : '';
         const vidUrl = DRAFT.postVideo ? await uploadMediaIfCloud(DRAFT.postVideo) : '';
-        const post = {
-          id: Date.now(),
-          author: DB.user.name,
-          avatar: DB.user.avatar || '',
-          role: DB.user.role,
-          isFoundation: false,
-          text: t,
-          img: imgUrl,
-          video: vidUrl,
-          likes: 0, liked: false, shares: 0, donatedTotal: 0, comments: []
-        };
-        DB.posts.unshift(post);
-        save();
-        if (CLOUD_CFG.enabled) {
-          await syncPostToSupabase(post);
-          await pullPostsFromSupabase();
-          save();
-        }
-        document.getElementById('post-text').value = '';
-        clearPostPhoto();
-        renderFeed();
-      } catch (err) {
-        alert(err.message || 'পোস্ট করতে সমস্যা হয়েছে।');
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'পোস্ট করুন'; }
-      }
+        const post = { id: Date.now(), author: DB.user.name, avatar: DB.user.avatar || '', role: DB.user.role, isFoundation: false, text: t, img: imgUrl, video: vidUrl, likes: 0, liked: false, shares: 0, donatedTotal: 0, comments: [] };
+        DB.posts.unshift(post); save();
+        if (CLOUD_CFG.enabled) { await syncPostToSupabase(post); await pullPostsFromSupabase(); save(); }
+        document.getElementById('post-text').value = ''; clearPostPhoto(); renderFeed();
+      } catch (err) { alert(err.message || 'পোস্ট করতে সমস্যা হয়েছে।'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = 'পোস্ট করুন'; } }
     }
 
     function loadMorePosts(){ POST_LIMIT += 15; renderFeed(); }
+    function togglePostMenu(e, id){ e.stopPropagation(); OPEN_POST_MENU_ID = (OPEN_POST_MENU_ID === id) ? null : id; renderFeed(); }
+    function copyPostText(id){ const p=DB.posts.find(x=>x.id===id); if(!p)return; if(navigator.clipboard)navigator.clipboard.writeText(p.text||'').catch(()=>{}); OPEN_POST_MENU_ID=null; renderFeed(); alert('পোস্টের লেখা কপি হয়েছে।'); }
+    function editPostText(id){ const p=DB.posts.find(x=>x.id===id); if(!p)return; const nextText=prompt('পোস্টের নতুন লেখা দিন:',p.text||''); if(nextText===null)return; p.text=nextText.trim(); save(); OPEN_POST_MENU_ID=null; renderFeed(); }
+    function deletePostFromFeed(id){ if(!confirm('এই পোস্টটি ডিলিট করতে চান?'))return; DB.posts=DB.posts.filter(x=>x.id!==id); save(); OPEN_POST_MENU_ID=null; renderFeed(); }
+    function hidePostFromFeed(id){ DB.posts=DB.posts.filter(x=>x.id!==id); save(); OPEN_POST_MENU_ID=null; renderFeed(); alert('পোস্টটি ফিড থেকে লুকানো হয়েছে।'); }
 
     function renderFeed(){
       const q=(document.getElementById('q-feed').value||'').trim().toLowerCase();
@@ -1022,7 +954,12 @@
       document.getElementById('feed-list').innerHTML=visible.map(p=>{
         const cmts=p.comments||[],openCmt=!!OPEN_CMTS[p.id];
         const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`;
-        return `<div class="card"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-body">${esc(p.text)}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`;
+        const canManage = !!(DB.user && (p.author === DB.user.name || ADMIN_AUTHED));
+        const menuOpen = OPEN_POST_MENU_ID === p.id;
+        const menuItems = canManage
+          ? `<button type="button" class="post-menu-item" onclick="editPostText(${p.id})">✏️ এডিট করুন</button><button type="button" class="post-menu-item" onclick="copyPostText(${p.id})">📋 লেখা কপি</button><button type="button" class="post-menu-item danger" onclick="deletePostFromFeed(${p.id})">🗑️ ডিলিট করুন</button>`
+          : `<button type="button" class="post-menu-item" onclick="copyPostText(${p.id})">📋 লেখা কপি</button><button type="button" class="post-menu-item danger" onclick="hidePostFromFeed(${p.id})">🙈 লুকান / রিপোর্ট</button>`;
+        return `<div class="card"><div class="post-head"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-menu-wrap"><button type="button" class="post-menu-btn" onclick="togglePostMenu(event,${p.id})" title="আরও অপশন">⋮</button>${menuOpen?`<div class="post-menu-list" onclick="event.stopPropagation()">${menuItems}</div>`:''}</div></div><div class="post-body">${esc(p.text)}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`;
       }).join('');
     }
 
@@ -1042,11 +979,8 @@
         const imgUrl = DRAFT.prodImg ? await uploadMediaIfCloud(DRAFT.prodImg) : '';
         const vidUrl = DRAFT.prodVideo ? await uploadMediaIfCloud(DRAFT.prodVideo) : '';
         DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:imgUrl,video:vidUrl});
-        save();
-        DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop();
-      } catch (err) {
-        alert(err.message || 'পণ্য আপলোডে সমস্যা হয়েছে।');
-      }
+        save(); DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop();
+      } catch (err) { alert(err.message || 'পণ্য আপলোডে সমস্যা হয়েছে।'); }
     }
 
     function renderCheckoutPaymentInfo(){ const method=document.getElementById('pay-method').value; const box=document.getElementById('checkout-pay-box'); if(method==='COD (ক্যাশ অন ডেলিভারি)'||!DB.cart.length){ box.classList.add('hidden'); return; } const seller=DB.users.find(u=>u.phone===DB.cart[0].ownerPhone)||{}; const acc=seller.payAcc||'01711111111'; const fee=Number(DB.appSettings.deliveryFee||60); const total=DB.cart.reduce((s,x)=>s+x.price*x.qty,0)+fee; box.classList.remove('hidden'); box.innerHTML=`<div><strong>${esc(seller.shop||seller.name||'দোকান')}</strong> • ${esc(method)} নম্বর: <b>${esc(acc)}</b> • পাঠাতে হবে: <b>${fmt(total)}</b></div><button type="button" class="btn btn-sm" onclick="copyPayAcc('${esc(acc)}')">নম্বর কপি</button>`; }
@@ -1063,9 +997,7 @@
       const addr=document.getElementById('ship-addr').value.trim()||DB.user.address; if(!addr)return alert('ঠিকানা দিন।');
       const pay=document.getElementById('pay-method').value,txid=document.getElementById('pay-txid').value.trim();
       if(pay!=='COD (ক্যাশ অন ডেলিভারি)'&&!txid)return alert('বিকাশ/নগদ/ব্যাংক পেমেন্টের TxID বা রেফারেন্স দিন।');
-      const fee=Number(DB.appSettings.deliveryFee||60);
-      const first=DB.cart[0],sellerUser=seller||{};
-      const sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0),total=sub+fee;
+      const fee=Number(DB.appSettings.deliveryFee||60),first=DB.cart[0],sellerUser=seller||{},sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0),total=sub+fee;
       DB.cart.forEach(item=>{const pr=DB.products.find(x=>x.id===item.id);if(pr)pr.stock=Math.max(0,pr.stock-item.qty);});
       const ord={id:'INV-'+Math.floor(100000+Math.random()*900000),buyerPhone:DB.user.phone,buyerName:DB.user.name,address:addr,pay,txid,paid:false,paidAt:'',sellerPhone:first.ownerPhone,sellerName:first.vendor,sellerPay:`${sellerUser.payType||'বিকাশ'} (${sellerUser.payAcc||'01711111111'})`,items:DB.cart.map(x=>({id:x.id,name:x.name,price:x.price,qty:x.qty})),subtotal:sub,fee,total,stage:'Pending',courier:'',tracking:'',proofImg:'',received:false,buyerStatusNote:'',review:null,at:new Date().toLocaleString()};
       const orderItemsText = DB.cart.map(x => `${x.name} x${x.qty}`).join(', ');
@@ -1118,6 +1050,26 @@
     function clearFndMedia(){ DRAFT.fndImg=''; DRAFT.fndVideo=''; DRAFT.fndName=''; ['f-fnd-gallery','f-fnd-photo-cam','f-fnd-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); const box = document.getElementById('adm-fnd-preview-box'); if (box) box.classList.add('hidden'); renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', '', '', ''); }
     function setQuickFndPost(txt){ const ta=document.getElementById('adm-fnd-txt'); if(ta && !ta.value.trim()) ta.value=txt; if(ta) ta.focus(); }
 
+    function setAdmShopSubtab(sub){ ADM_SHOP_SUBTAB = sub; renderAdminTab('personal'); }
+    function editAdminProduct(id){
+      const p = DB.products.find(x => x.id === id); if(!p) return;
+      const name = prompt('পণ্যের নাম:', p.name || ''); if(name === null) return;
+      const price = Number(prompt('দাম (৳):', p.price || 0)); if(!Number.isFinite(price) || price <= 0) return alert('সঠিক দাম দিন।');
+      const stock = Number(prompt('স্টক:', p.stock ?? 0)); if(!Number.isFinite(stock) || stock < 0) return alert('সঠিক স্টক দিন।');
+      p.name = name.trim() || p.name; p.price = price; p.stock = Math.floor(stock);
+      save(); renderShop(); renderAdminTab('personal');
+    }
+    function deleteAdminProduct(id){
+      if(!confirm('হালাল নীতি/যাচাইয়ের স্বার্থে এই পণ্যটি ডিলিট করতে চান?')) return;
+      DB.products = DB.products.filter(x => x.id !== id); DB.cart = DB.cart.filter(x => x.id !== id);
+      save(); renderShop(); renderAdminTab('personal');
+    }
+    function editAdminPost(id){
+      const p = DB.posts.find(x => x.id === id); if(!p) return;
+      const nextText = prompt('পোস্টের নতুন লেখা:', p.text || ''); if(nextText === null) return;
+      p.text = nextText.trim(); save(); renderFeed(); renderAdminTab('posts');
+    }
+
     function renderAdminTab(tab){
       ACTIVE_ADMIN_TAB = tab; renderAdminKPIs();
       const box = document.getElementById('admin-tab-content');
@@ -1140,6 +1092,8 @@
         box.innerHTML = '<h3 style="margin-bottom:12px;">সদস্য তালিকা</h3>' + DB.users.map(u=>{const g=u.gps?` • <a href="https://maps.google.com/?q=${u.gps.lat},${u.gps.lng}" target="_blank">GPS ম্যাপ</a>`:'';return `<div class="box-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><strong>${esc(u.name)}</strong> (${u.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}) • ${esc(u.phone)}${g}</div><button class="btn btn-sm ${u.status==='BANNED'?'btn-green':'btn-danger'}" onclick="banUser('${u.phone}')">${u.status==='BANNED'?'সক্রিয়':'বাতিল/ব্যান'}</button></div>`;}).join('');
       } else if(tab==='posts'){
         DRAFT.fndImg=''; DRAFT.fndVideo=''; DRAFT.fndName='';
+        const q = (document.getElementById('adm-post-q')?.value || '').trim().toLowerCase();
+        const filteredPosts = DB.posts.filter(p => !q || (p.text||'').toLowerCase().includes(q) || (p.author||'').toLowerCase().includes(q));
         box.innerHTML = `
           <h3 style="margin-bottom:12px;">পোস্ট চেক ও ফাউন্ডেশন পোস্ট</h3>
           <div class="card" style="box-shadow:none;background:#fafbfd;">
@@ -1169,13 +1123,17 @@
               <button class="btn btn-accent btn-sm" onclick="addFoundationPost()">ফাউন্ডেশন পোস্ট দিন</button>
             </div>
           </div>
-          ${DB.posts.map(p=>{
+          <input class="inp" id="adm-post-q" value="${esc(q)}" placeholder="পোস্ট বা লেখকের নাম দিয়ে খুঁজুন..." oninput="renderAdminTab('posts')" />
+          ${filteredPosts.map(p=>{
             const cmts=p.comments||[];
             const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`;
             return `<div class="card" style="box-shadow:none;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
                 <div class="post-author" style="margin:0;"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div>
-                <button class="btn btn-danger btn-sm" onclick="delPost(${p.id})">ডিলিট</button>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-ghost btn-sm" onclick="editAdminPost(${p.id})">✏️ এডিট</button>
+                  <button class="btn btn-danger btn-sm" onclick="delPost(${p.id})">ডিলিট</button>
+                </div>
               </div>
               <div class="post-body">${esc(p.text||'')}</div>
               ${renderMediaBlock(p)}
@@ -1185,30 +1143,59 @@
         `;
       } else if(tab==='personal'){
         DRAFT.admProdImg=''; DRAFT.admProdVideo=''; DRAFT.admProdName='';
-        box.innerHTML = `
-          <h3 style="margin-bottom:12px;">পার্সোনাল শপে নতুন পণ্য যোগ করুন</h3>
-          <div class="form-grid">
-            <div><label>পণ্যের নাম</label><input class="inp" id="adm-p-name" placeholder="যেমন: খাঁটি মধু (১ কেজি)" /></div>
-            <div><label>দাম (৳)</label><input class="inp" id="adm-p-price" type="number" placeholder="350" /></div>
-          </div>
-          <div class="form-grid">
-            <div><label>স্টক</label><input class="inp" id="adm-p-stock" type="number" value="50" /></div>
-            <div>
-              <label>পণ্যের ছবি বা ভিডিও</label>
-              <div class="media-picker-bar">
-                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-gallery').click()">🖼️ গ্যালারি</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-photo-cam').click()">📷 ছবি</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-video-cam').click()">🎥 ভিডিও</button>
+        const myProds = DB.products.filter(p => p.ownerPhone === '01711111111');
+        const rentalProds = DB.products.filter(p => p.ownerPhone !== '01711111111');
+        const listToShow = ADM_SHOP_SUBTAB === 'rental' ? rentalProds : myProds;
+        const listHtml = listToShow.length ? listToShow.map(p => `
+          <div class="box-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;gap:10px;align-items:center;">
+              ${p.video ? `<video src="${p.video}" style="width:68px;height:68px;object-fit:cover;border-radius:8px;background:#0f172a;" muted playsinline></video>` : (p.img ? `<img src="${p.img}" style="width:68px;height:68px;object-fit:cover;border-radius:8px;" alt="" />` : `<div style="width:68px;height:68px;border-radius:8px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;">🛍️</div>`)}
+              <div>
+                <strong>${esc(p.name)}</strong> <span class="pill ${p.ownerPhone==='01711111111'?'pill-ok':'pill-ord'}">${p.ownerPhone==='01711111111'?'পার্সোনাল':'রেন্টাল'}</span>
+                <div style="font-size:.82rem;color:var(--muted);">দোকান: ${esc(p.vendor||'')} • দাম: ${fmt(p.price)} • স্টক: ${p.stock}</div>
               </div>
-              <div id="adm-p-label" style="font-size:.78rem;color:var(--muted);">কোনো ছবি/ভিডিও নির্বাচন করা হয়নি</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-sm" onclick="editAdminProduct(${p.id})">✏️ এডিট</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteAdminProduct(${p.id})">🗑️ ডিলিট</button>
             </div>
           </div>
-          <img id="adm-p-prev" class="adm-img-preview" alt="Preview" />
-          <video id="adm-p-vid-prev" class="adm-img-preview" controls playsinline></video>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-            <button class="btn btn-green" onclick="addPersonalProd()">পার্সোনাল শপে যোগ করুন</button>
-            <button type="button" class="btn btn-ghost" onclick="clearAdmProdPhoto()">মিডিয়া মুছুন</button>
+        `).join('') : `<div style="color:var(--muted);">${ADM_SHOP_SUBTAB === 'rental' ? 'রেন্টাল দোকানের কোনো পণ্য নেই।' : 'পার্সোনাল শপের কোনো পণ্য নেই।'}</div>`;
+
+        box.innerHTML = `
+          <h3 style="margin-bottom:10px;">শপ পণ্য নিয়ন্ত্রণ (হালাল নীতি যাচাই)</h3>
+          <div class="subtabs">
+            <button type="button" class="subtab ${ADM_SHOP_SUBTAB==='personal'?'active':''}" onclick="setAdmShopSubtab('personal')">🏪 নিজস্ব শপ (${myProds.length})</button>
+            <button type="button" class="subtab ${ADM_SHOP_SUBTAB==='rental'?'active':''}" onclick="setAdmShopSubtab('rental')">🏬 রেন্টাল শপ (${rentalProds.length})</button>
           </div>
+          ${ADM_SHOP_SUBTAB === 'personal' ? `
+            <div class="card" style="box-shadow:none;background:#fafbfd;">
+              <h4 style="margin-bottom:10px;">পার্সোনাল শপে নতুন পণ্য যোগ করুন</h4>
+              <div class="form-grid">
+                <div><label>পণ্যের নাম</label><input class="inp" id="adm-p-name" placeholder="যেমন: খাঁটি মধু (১ কেজি)" /></div>
+                <div><label>দাম (৳)</label><input class="inp" id="adm-p-price" type="number" placeholder="350" /></div>
+              </div>
+              <div class="form-grid">
+                <div><label>স্টক</label><input class="inp" id="adm-p-stock" type="number" value="50" /></div>
+                <div>
+                  <label>পণ্যের ছবি বা ভিডিও</label>
+                  <div class="media-picker-bar">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-gallery').click()">🖼️ গ্যালারি</button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-photo-cam').click()">📷 ছবি</button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-video-cam').click()">🎥 ভিডিও</button>
+                  </div>
+                  <div id="adm-p-label" style="font-size:.78rem;color:var(--muted);">কোনো ছবি/ভিডিও নির্বাচন করা হয়নি</div>
+                </div>
+              </div>
+              <img id="adm-p-prev" class="adm-img-preview" alt="Preview" />
+              <video id="adm-p-vid-prev" class="adm-img-preview" controls playsinline></video>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                <button class="btn btn-green" onclick="addPersonalProd()">পার্সোনাল শপে যোগ করুন</button>
+                <button type="button" class="btn btn-ghost" onclick="clearAdmProdPhoto()">মিডিয়া মুছুন</button>
+              </div>
+            </div>
+          ` : ''}
+          <div style="margin-top:12px;">${listHtml}</div>
         `;
       } else if(tab==='settings'){
         const s=DB.appSettings;
@@ -1224,12 +1211,9 @@
         const imgUrl = DRAFT.fndImg ? await uploadMediaIfCloud(DRAFT.fndImg) : '';
         const vidUrl = DRAFT.fndVideo ? await uploadMediaIfCloud(DRAFT.fndVideo) : '';
         const post = {id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:imgUrl,video:vidUrl,likes:0,liked:false,shares:0,donatedTotal:0,comments:[]};
-        DB.posts.unshift(post); save();
-        if (CLOUD_CFG.enabled) await syncPostToSupabase(post);
+        DB.posts.unshift(post); save(); if (CLOUD_CFG.enabled) await syncPostToSupabase(post);
         clearFndMedia(); renderAdminTab('posts'); renderFeed(); alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');
-      } catch (err) {
-        alert(err.message || 'ফাউন্ডেশন পোস্টে সমস্যা হয়েছে।');
-      }
+      } catch (err) { alert(err.message || 'ফাউন্ডেশন পোস্টে সমস্যা হয়েছে।'); }
     }
     function approveRenewal(rid){const r=DB.renewals.find(x=>x.id===rid);if(!r||r.status!=='Pending')return;const u=DB.users.find(x=>x.phone===r.phone);if(!u)return;u.vendorApproved=true;u.rentUntil=Math.max(Date.now(),u.rentUntil||0)+Number(r.days||30)*864e5;r.status='Approved';if(DB.user&&DB.user.phone===u.phone)DB.user={...u};save();renderAdminTab('renewals');if(DB.user&&DB.user.phone===u.phone)initApp();alert('রেনুয়াল কনফার্ম হয়েছে।');}
     function toggleFreeRent(phone){const u=DB.users.find(x=>x.phone===phone);if(!u)return;u.isFreeRent=!u.isFreeRent;if(u.isFreeRent)u.vendorApproved=true;if(DB.user&&DB.user.phone===phone)DB.user={...u};save();renderAdminTab('rentals');renderShop();if(DB.user&&DB.user.phone===phone)initApp();}
@@ -1245,11 +1229,8 @@
         const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : '';
         const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : '';
         DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:imgUrl,video:vidUrl});
-        save();
-        renderShop(); clearAdmProdPhoto(); document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value=''; alert('পার্সোনাল শপে যুক্ত হয়েছে।');
-      } catch (err) {
-        alert(err.message || 'পণ্য যোগ করতে সমস্যা হয়েছে।');
-      }
+        save(); renderShop(); renderAdminTab('personal'); alert('পার্সোনাল শপে যুক্ত হয়েছে।');
+      } catch (err) { alert(err.message || 'পণ্য যোগ করতে সমস্যা হয়েছে।'); }
     }
     function saveAdminPin(){const p=document.getElementById('adm-new-pin').value;if(!isStrong(p))return alert('স্ট্রং PIN দিন।');DB.adminPin=p;save();alert('Admin PIN আপডেট হয়েছে।');}
 
