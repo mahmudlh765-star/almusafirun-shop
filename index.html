@@ -651,6 +651,7 @@
       <div id="admin-lock" class="modal-body">
         <p style="font-size:.9rem;color:var(--muted);margin-bottom:10px;">গোপন PIN দিন:</p>
         <input class="inp" id="admin-pin-inp" type="password" placeholder="PIN" />
+        <input class="inp" id="admin-otp-inp" type="text" inputmode="numeric" maxlength="6" placeholder="ইমেইল OTP কোড" style="margin-top:8px;" />
         <button class="btn btn-block" onclick="unlockAdmin()">লগইন</button>
         <div id="admin-err" style="color:var(--danger);font-size:.85rem;margin-top:8px;"></div>
       </div>
@@ -778,7 +779,7 @@
 
     function applyBranding(){ const s=DB.appSettings; document.title=s.name||'আল মুসাফিরুন'; document.documentElement.style.setProperty('--primary',s.primary||'#0f766e'); document.getElementById('tb-brand-name').textContent=s.name||'আল মুসাফিরুন'; document.getElementById('auth-brand-title').innerHTML=(s.logo?`<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />`:'🕌 ')+esc(s.name||'আল মুসাফিরুন'); document.getElementById('secret-logo').innerHTML=s.logo?`<img src="${s.logo}" alt="Logo" />`:'ম'; }
 
-    function syncAdminModalUI(){ document.getElementById('admin-lock').classList.toggle('hidden',ADMIN_AUTHED); document.getElementById('admin-body').classList.toggle('hidden',!ADMIN_AUTHED); document.getElementById('admin-logout-btn').classList.toggle('hidden',!ADMIN_AUTHED); if(ADMIN_AUTHED)renderAdminTab('rentals'); }
+    function syncAdminModalUI(){ const l=document.getElementById('admin-lock'),b=document.getElementById('admin-body'); if(l)l.classList.toggle('hidden',ADMIN_AUTHED); if(b)b.classList.toggle('hidden',!ADMIN_AUTHED); if(ADMIN_AUTHED&&typeof renderAdminTab==='function'){ const t=document.getElementById('admin-tab-content'); if(t&&!t.innerHTML.trim())renderAdminTab('rentals'); } }
     const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
 let ADMIN_OTP_PENDING = false;
 
