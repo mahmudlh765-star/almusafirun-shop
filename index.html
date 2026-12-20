@@ -84,13 +84,13 @@
     .composer-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); }
     .media-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .composer-preview { position: relative; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-2); }
-    .composer-preview img { width: 100%; max-height: 280px; object-fit: cover; display: block; }
+    .composer-preview img, .composer-preview video { width: 100%; max-height: 280px; object-fit: cover; display: block; background: #0f172a; }
     .composer-preview-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; font-size: 0.8rem; color: var(--muted); background: #fff; border-top: 1px solid var(--line); }
 
     .post-author { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .avatar-sm { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #cbd5e1; }
     .post-body { font-size: 0.95rem; line-height: 1.55; white-space: pre-line; margin-bottom: 10px; }
-    .post-img { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; }
+    .post-img, .post-video { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; background: #0f172a; }
     .post-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); padding-bottom: 6px; }
     .post-btns { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); flex-wrap: wrap; }
     .p-btn { flex: 1; min-width: 80px; border: none; background: transparent; padding: 8px; border-radius: 8px; font-weight: 700; color: var(--muted); cursor: pointer; }
@@ -101,10 +101,17 @@
     .cmt-item { background: var(--surface-2); border-radius: 10px; padding: 7px 10px; font-size: 0.84rem; margin-bottom: 6px; }
     .cmt-row { display: flex; gap: 6px; margin-top: 6px; }
 
-    .store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
-    .prod-card { background: var(--surface); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); display: flex; flex-direction: column; }
-    .prod-img { height: 135px; background: linear-gradient(135deg, #0f172a, var(--primary)); color: #fef08a; display: flex; align-items: center; justify-content: center; font-size: 2.3rem; background-size: cover; background-position: center; }
-    .prod-body { padding: 12px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .store-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .prod-card { background: var(--surface); border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: var(--shadow); }
+    .prod-img { height: 120px; background: linear-gradient(135deg, #0f172a, var(--primary)); color: #fef08a; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; background-size: cover; background-position: center; position: relative; overflow: hidden; }
+    .prod-img video { width: 100%; height: 100%; object-fit: cover; }
+    .prod-body { padding: 8px 9px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+    .prod-body small { display: block; font-size: 0.68rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prod-body > div:first-child > div { font-size: 0.82rem; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.05em; }
+    .prod-body > div:last-child { gap: 4px; }
+    .prod-body strong { font-size: 0.86rem; color: var(--accent); }
+    .prod-body .btn-sm { padding: 4px 7px; font-size: 0.7rem; border-radius: 7px; }
+
     .box-row { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; background: #fafbfd; }
     .proof-img { width: 100%; max-width: 260px; max-height: 170px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); margin-top: 8px; display: block; }
 
@@ -138,7 +145,6 @@
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 
-    /* === Full-Screen Admin Control Page === */
     .admin-page { position: fixed; inset: 0; z-index: 999; background: var(--bg); overflow-y: auto; display: flex; flex-direction: column; }
     .admin-page-top { position: sticky; top: 0; z-index: 20; background: #0f172a; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.12); }
     .admin-page-shell { width: 100%; max-width: 1320px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -148,7 +154,8 @@
     .admin-nav-btn.active { background: var(--primary); color: #fff; }
     .admin-main-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: var(--shadow); min-height: 460px; }
     .admin-lock-box { max-width: 460px; margin: 48px auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; box-shadow: var(--shadow-lg); }
-    .adm-img-preview { width: 100%; max-width: 260px; max-height: 180px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); margin: 8px 0 12px; display: none; }
+    .adm-img-preview { width: 100%; max-width: 280px; max-height: 190px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); margin: 8px 0 12px; display: none; background: #0f172a; }
+    .media-picker-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 
     .photo-opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .photo-tile { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; text-align: center; background: var(--surface-2); }
@@ -168,6 +175,8 @@
       .mobile-nav { display: flex; }
       .msg-dock { bottom: 56px; }
       .auth-wrap, .form-grid, .photo-opt-grid, .kpi-grid { grid-template-columns: 1fr; }
+      .store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .prod-img { height: 105px; }
       .admin-page-shell { grid-template-columns: 1fr; padding: 12px; }
       .admin-nav-card { position: static; display: flex; gap: 6px; overflow-x: auto; padding: 8px; }
       .admin-nav-btn { width: auto; white-space: nowrap; margin-bottom: 0; }
@@ -183,15 +192,21 @@
   <input type="file" id="f-reg-cv" accept="image/*" class="hidden" onchange="pickCompressed(event,(u)=>setRegPhoto('cv',u),800)" />
   <input type="file" id="f-ed-av" accept="image/*" class="hidden" onchange="pickCompressed(event,u=>{DRAFT.edAv=u;document.getElementById('prof-av').src=u;},320)" />
   <input type="file" id="f-ed-cv" accept="image/*" class="hidden" onchange="pickCompressed(event,u=>{DRAFT.edCv=u;document.getElementById('prof-cv').style.backgroundImage=`url('${u}')`;},800)" />
-  <input type="file" id="f-post-gallery" accept="image/*" class="hidden" onchange="pickCompressed(event,(u,name)=>setPostPhoto(u,name),800)" />
-  <input type="file" id="f-post-camera" accept="image/*" capture="environment" class="hidden" onchange="pickCompressed(event,(u,name)=>setPostPhoto(u,name),800)" />
+  <input type="file" id="f-post-gallery" accept="image/*,video/*" class="hidden" onchange="handlePostMedia(event)" />
+  <input type="file" id="f-post-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePostMedia(event)" />
+  <input type="file" id="f-post-video-cam" accept="video/*" capture="environment" class="hidden" onchange="handlePostMedia(event)" />
   <input type="file" id="f-story-gallery" accept="image/*" class="hidden" onchange="pickCompressed(event,(u,name)=>setStoryPhoto(u,name),800)" />
   <input type="file" id="f-story-camera" accept="image/*" capture="environment" class="hidden" onchange="pickCompressed(event,(u,name)=>setStoryPhoto(u,name),800)" />
-  <input type="file" id="f-prod-gallery" accept="image/*" class="hidden" onchange="pickCompressed(event,(u,name)=>setProdPhoto(u,name),800)" />
-  <input type="file" id="f-prod-camera" accept="image/*" capture="environment" class="hidden" onchange="pickCompressed(event,(u,name)=>setProdPhoto(u,name),800)" />
+  <input type="file" id="f-prod-gallery" accept="image/*,video/*" class="hidden" onchange="handleProdMedia(event)" />
+  <input type="file" id="f-prod-camera" accept="image/*" capture="environment" class="hidden" onchange="handleProdMedia(event)" />
+  <input type="file" id="f-adm-p-gallery" accept="image/*,video/*" class="hidden" onchange="onAdmProdMediaPicked(event)" />
+  <input type="file" id="f-adm-p-photo-cam" accept="image/*" capture="environment" class="hidden" onchange="onAdmProdMediaPicked(event)" />
+  <input type="file" id="f-adm-p-video-cam" accept="video/*" capture="environment" class="hidden" onchange="onAdmProdMediaPicked(event)" />
+  <input type="file" id="f-fnd-gallery" accept="image/*,video/*" class="hidden" onchange="onFndMediaPicked(event)" />
+  <input type="file" id="f-fnd-photo-cam" accept="image/*" capture="environment" class="hidden" onchange="onFndMediaPicked(event)" />
+  <input type="file" id="f-fnd-video-cam" accept="video/*" capture="environment" class="hidden" onchange="onFndMediaPicked(event)" />
   <input type="file" id="f-proof" accept="image/*" class="hidden" onchange="handleProofUpload(event)" />
 
-  <!-- AUTH -->
   <div id="auth-screen" class="auth-screen">
     <div class="auth-wrap">
       <div>
@@ -212,7 +227,6 @@
     </div>
   </div>
 
-  <!-- REGISTER MODAL -->
   <div id="reg-modal" class="modal-bg hidden" onclick="if(event.target===this) closeModal('reg-modal')">
     <div class="modal-card">
       <div class="modal-head"><strong>নতুন রেজিস্ট্রেশন</strong><button class="icon-circle" onclick="closeModal('reg-modal')">✕</button></div>
@@ -258,7 +272,6 @@
     </div>
   </div>
 
-  <!-- MAIN APP -->
   <div id="main-app" class="hidden">
     <header class="topbar">
       <div class="tb-left">
@@ -303,19 +316,21 @@
             </div>
             <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;">
               <img id="comp-av" class="avatar-sm" alt="" />
-              <textarea class="inp" id="post-text" rows="3" placeholder="What's on your mind? শর্ট পোস্ট বা ছবি দিয়ে লিখুন..." style="resize:vertical;margin:0;flex:1;"></textarea>
+              <textarea class="inp" id="post-text" rows="3" placeholder="What's on your mind? শর্ট পোস্ট, ছবি বা ভিডিও দিয়ে লিখুন..." style="resize:vertical;margin:0;flex:1;"></textarea>
             </div>
             <div id="post-preview-box" class="composer-preview hidden">
-              <img id="post-preview-img" alt="Preview" />
+              <img id="post-preview-img" class="hidden" alt="Preview" />
+              <video id="post-preview-vid" class="hidden" controls playsinline></video>
               <div class="composer-preview-bar">
-                <span id="post-file-label">ছবি যুক্ত হয়েছে</span>
+                <span id="post-file-label">মিডিয়া যুক্ত হয়েছে</span>
                 <button type="button" class="btn btn-danger btn-sm" onclick="clearPostPhoto()">✕ বাদ</button>
               </div>
             </div>
             <div class="composer-foot">
               <div class="media-actions">
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-gallery').click()">🖼️ গ্যালারি</button>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-camera').click()">📷 ক্যামেরা</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-camera').click()">📷 ছবি</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-video-cam').click()">🎥 ভিডিও</button>
               </div>
               <button class="btn btn-sm" onclick="addPost()">পোস্ট করুন</button>
             </div>
@@ -339,7 +354,7 @@
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-prod-gallery').click()">🖼️ গ্যালারি</button>
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-prod-camera').click()">📷 ক্যামেরা</button>
-                <span id="prod-file-label" style="font-size:.78rem;color:var(--muted);">ছবি নেই</span>
+                <span id="prod-file-label" style="font-size:.78rem;color:var(--muted);">মিডিয়া নেই</span>
               </div>
             </div>
             <button class="btn btn-sm" style="margin-top:8px;" onclick="addProduct()">পণ্য তুলুন</button>
@@ -462,7 +477,6 @@
     </nav>
   </div>
 
-  <!-- FULL-SCREEN ADMIN CONTROL PAGE -->
   <section id="admin-page" class="admin-page hidden">
     <div class="admin-page-top">
       <div>
@@ -509,7 +523,6 @@
     </div>
   </section>
 
-  <!-- MODALS -->
   <div id="create-story-modal" class="modal-bg hidden" onclick="if(event.target===this) closeModal('create-story-modal')">
     <div class="modal-card" style="max-width:460px;">
       <div class="modal-head"><strong>✨ Create story</strong><button class="icon-circle" onclick="closeModal('create-story-modal')">✕</button></div>
@@ -582,7 +595,15 @@
     const STAGES = ['Pending','Confirmed','Packed','Shipped','Delivered'];
     const DEF_AV = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#cbd5e1'/><circle cx='50' cy='38' r='18' fill='#475569'/><path d='M18 90 C18 64, 82 64, 82 90' fill='#475569'/></svg>");
     const DEF_CV = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 100'><rect width='320' height='100' fill='#e2e8f0'/><text x='160' y='56' text-anchor='middle' fill='#64748b' font-size='15' font-family='sans-serif'>Wall Cover (Optional)</text></svg>");
-    const DRAFT = { postImg:'', postFileName:'', storyImg:'', storyBg:'linear-gradient(135deg,#0f766e,#1877f2)', prodImg:'', prodFileName:'', logoImg:'', admProdImg:'', regAv:'', regCv:'', regGps:null, edAv:'', edCv:'', donatePostId:null, proofOrderId:null };
+    const DRAFT = {
+      postImg:'', postVideo:'', postFileName:'',
+      storyImg:'', storyBg:'linear-gradient(135deg,#0f766e,#1877f2)',
+      prodImg:'', prodVideo:'', prodFileName:'',
+      logoImg:'',
+      admProdImg:'', admProdVideo:'', admProdName:'',
+      fndImg:'', fndVideo:'', fndName:'',
+      regAv:'', regCv:'', regGps:null, edAv:'', edCv:'', donatePostId:null, proofOrderId:null
+    };
     let ORDER_TAB = 'mine', LOGO_TAPS = 0, LOGO_TIMER = null, ADMIN_AUTHED = false, ACTIVE_ADMIN_TAB = 'rentals';
     const OPEN_CMTS = {};
 
@@ -603,10 +624,10 @@
       ],
       stories: [{ id:1, phone:'01711111111', name:'আল মুসাফিরুন', avatar:'', text:'আজকের ডেলিভারি চালু আছে', img:'', bg:'linear-gradient(135deg,#0f766e,#1877f2)', at:'আজ' }],
       posts: [
-        { id:2, author:'আল মুসাফিরুন ফাউন্ডেশন', avatar:'', role:'foundation', isFoundation:true, text:'মানবিক সহায়তা ও শিক্ষা তহবিলে আপনার অংশগ্রহণ কাম্য। নিচের ডোনেশন বাটন থেকে সহায়তা করতে পারেন।', img:'', likes:12, liked:false, shares:3, donatedTotal:0, comments:[] },
-        { id:1, author:'আল মুসাফিরুন পার্সোনাল শপ', avatar:'', role:'vendor', isFoundation:false, text:'আল মুসাফিরুন অনলাইন শপে স্বাগতম। বিকাশ, নগদ বা COD-তে অর্ডার করুন।', img:'', likes:4, liked:false, shares:1, donatedTotal:0, comments:[] }
+        { id:2, author:'আল মুসাফিরুন ফাউন্ডেশন', avatar:'', role:'foundation', isFoundation:true, text:'মানবিক সহায়তা ও শিক্ষা তহবিলে আপনার অংশগ্রহণ কাম্য। নিচের ডোনেশন বাটন থেকে সহায়তা করতে পারেন।', img:'', video:'', likes:12, liked:false, shares:3, donatedTotal:0, comments:[] },
+        { id:1, author:'আল মুসাফিরুন পার্সোনাল শপ', avatar:'', role:'vendor', isFoundation:false, text:'আল মুসাফিরুন অনলাইন শপে স্বাগতম। বিকাশ, নগদ বা COD-তে অর্ডার করুন।', img:'', video:'', likes:4, liked:false, shares:1, donatedTotal:0, comments:[] }
       ],
-      products: [{ id:101, name:'আত্মশুদ্ধি ও পাথেয় (বই)', price:350, stock:20, vendor:'আল মুসাফিরুন পার্সোনাল শপ', ownerPhone:'01711111111', img:'' }],
+      products: [{ id:101, name:'আত্মশুদ্ধি ও পাথেয় (বই)', price:350, stock:20, vendor:'আল মুসাফিরুন পার্সোনাল শপ', ownerPhone:'01711111111', img:'', video:'' }],
       cart: [], orders: [], renewals: [], donations: [],
       msgs: [{ from:'01711111111', to:'01722222222', sender:'আল মুসাফিরুন', text:'আসসালামু আলাইকুম! অর্ডার বা পেমেন্ট সংক্রান্ত প্রশ্ন থাকলে এখানে লিখুন।', me:false }]
     });
@@ -616,7 +637,10 @@
     if (!DB.stories) DB.stories = [];
     if (!DB.renewals) DB.renewals = [];
     if (!DB.donations) DB.donations = [];
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch { alert('ছবির সাইজ বড়; ছোট ছবি দিন।'); } };
+    const save = () => {
+      try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; }
+      catch { alert('মিডিয়ার সাইজ বড় হওয়ায় ব্রাউজারে সেভ করা যাচ্ছে না; ছোট ছবি বা সংক্ষিপ্ত ভিডিও দিন।'); return false; }
+    };
     const esc = s => String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmt = n => '৳' + Number(n||0).toLocaleString('bn-BD');
     const openModal = id => { if (id === 'admin-modal') { openAdminPage(); return; } document.getElementById(id).classList.remove('hidden'); };
@@ -641,6 +665,22 @@
       r.readAsDataURL(f);
     }
 
+    function readMediaFile(e, cb, maxMb=6){
+      const f = e.target.files && e.target.files[0]; if(!f) return;
+      if (f.type && f.type.startsWith('video/')) {
+        if (f.size > maxMb * 1024 * 1024) {
+          alert(`ভিডিও ${maxMb}MB-এর মধ্যে রাখুন, নতুবা ছোট ক্লিপ নিন।`);
+          e.target.value = '';
+          return;
+        }
+        const r = new FileReader();
+        r.onload = ev => cb({ kind:'video', url:ev.target.result, name:f.name||'video.mp4' });
+        r.readAsDataURL(f);
+      } else {
+        pickCompressed(e, (url, name) => cb({ kind:'image', url, name }), 800);
+      }
+    }
+
     function openCreateStory(){ DRAFT.storyImg=''; DRAFT.storyBg='linear-gradient(135deg,#0f766e,#1877f2)'; ['f-story-gallery','f-story-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('story-txt').value=''; document.getElementById('story-prev-txt').textContent='আপনার স্টোরি এখানে দেখাবে'; document.getElementById('story-prev-box').style.backgroundImage=DRAFT.storyBg; openModal('create-story-modal'); }
     function setStoryPhoto(u){ DRAFT.storyImg=u; document.getElementById('story-prev-box').style.backgroundImage=`url('${u}')`; }
     function clearStoryPhoto(){ DRAFT.storyImg=''; ['f-story-gallery','f-story-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('story-prev-box').style.backgroundImage=DRAFT.storyBg; }
@@ -651,9 +691,34 @@
     function renderStoriesRail(){ const rail=document.getElementById('stories-rail'); const av=DB.user.avatar||DEF_AV; const createCard=`<div class="story-card create" onclick="openCreateStory()"><div class="story-create-top" style="background-image:url('${av}');"><div class="story-plus-wrap">+</div></div><div class="story-create-lbl">Create story</div></div>`; const storyCards=DB.stories.map(s=>`<div class="story-card" onclick="openViewStory(${s.id})"><div class="story-bg" style="${s.img?`background-image:url('${s.img}');`:`background:${s.bg};`}"></div><div class="story-overlay"><img class="story-av" src="${s.avatar||DEF_AV}" alt="" /><div>${s.text?`<div class="story-cap">${esc(s.text)}</div>`:''}<div class="story-author">${esc(s.name)}</div></div></div></div>`).join(''); rail.innerHTML=createCard+storyCards; }
 
     function setRegPhoto(kind, u){ if(kind==='av'){ DRAFT.regAv=u; document.getElementById('reg-av-prev').src=u; } else { DRAFT.regCv=u; document.getElementById('reg-cv-prev').src=u; } }
-    function setPostPhoto(u, name){ DRAFT.postImg=u; DRAFT.postFileName=name||'ছবি'; document.getElementById('post-preview-img').src=u; document.getElementById('post-file-label').textContent=DRAFT.postFileName; document.getElementById('post-preview-box').classList.remove('hidden'); }
-    function clearPostPhoto(){ DRAFT.postImg=''; DRAFT.postFileName=''; ['f-post-gallery','f-post-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('post-preview-box').classList.add('hidden'); }
-    function setProdPhoto(u, name){ DRAFT.prodImg=u; DRAFT.prodFileName=name||'ছবি'; document.getElementById('prod-file-label').textContent=DRAFT.prodFileName; }
+    function handlePostMedia(e){
+      readMediaFile(e, m => {
+        DRAFT.postImg = m.kind==='image' ? m.url : '';
+        DRAFT.postVideo = m.kind==='video' ? m.url : '';
+        DRAFT.postFileName = m.name;
+        const imgEl = document.getElementById('post-preview-img');
+        const vidEl = document.getElementById('post-preview-vid');
+        imgEl.classList.toggle('hidden', m.kind!=='image');
+        vidEl.classList.toggle('hidden', m.kind!=='video');
+        if (m.kind==='image') imgEl.src = m.url; else { vidEl.src = m.url; vidEl.load(); }
+        document.getElementById('post-file-label').textContent = m.name;
+        document.getElementById('post-preview-box').classList.remove('hidden');
+      });
+    }
+    function clearPostPhoto(){
+      DRAFT.postImg=''; DRAFT.postVideo=''; DRAFT.postFileName='';
+      ['f-post-gallery','f-post-camera','f-post-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      const vidEl=document.getElementById('post-preview-vid'); if(vidEl){vidEl.pause();vidEl.src='';}
+      document.getElementById('post-preview-box').classList.add('hidden');
+    }
+    function handleProdMedia(e){
+      readMediaFile(e, m => {
+        DRAFT.prodImg = m.kind==='image' ? m.url : '';
+        DRAFT.prodVideo = m.kind==='video' ? m.url : '';
+        DRAFT.prodFileName = m.name;
+        document.getElementById('prod-file-label').textContent = (m.kind==='video'?'🎥 ':'🖼️ ') + m.name;
+      });
+    }
     function setQuickPost(txt){ const ta=document.getElementById('post-text'); if(!ta.value.trim()) ta.value=txt; ta.focus(); }
 
     function openRegModal(){ document.getElementById('reg-form').reset(); DRAFT.regAv=''; DRAFT.regCv=''; DRAFT.regGps=null; ['reg-name','reg-phone','reg-email','reg-address','reg-pass'].forEach(id=>document.getElementById(id).value=''); document.getElementById('reg-role').value='customer'; document.getElementById('reg-av-prev').src=DEF_AV; document.getElementById('reg-cv-prev').src=DEF_CV; document.getElementById('reg-gps-txt').textContent='GPS লোকেশন (ঐচ্ছিক): নেওয়া হয়নি'; const h=document.getElementById('reg-pwd-hint'); h.textContent='শক্তি: এখনো দেওয়া হয়নি'; h.style.color='var(--muted)'; openModal('reg-modal'); }
@@ -856,8 +921,14 @@
     function updateProfileGPS(){ if(!navigator.geolocation)return alert('GPS সমর্থিত নয়।'); navigator.geolocation.getCurrentPosition(p=>{DB.user.gps={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6)};const i=DB.users.findIndex(x=>x.phone===DB.user.phone);if(i>=0)DB.users[i].gps=DB.user.gps;save();initApp();alert('GPS আপডেট হয়েছে।');},()=>alert('GPS অনুমতি পাওয়া যায়নি।'),{enableHighAccuracy:true}); }
     function switchView(v){ ['feed','shop','orders','profile'].forEach(id=>document.getElementById('view-'+id).classList.toggle('hidden',id!==v)); document.querySelectorAll('.tb-tab,.m-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===v)); if(v==='profile')renderProfileTracking(); }
 
-    function addPost(){ const t=document.getElementById('post-text').value.trim(); if(!t&&!DRAFT.postImg)return alert('লেখা বা ছবি দিন।'); DB.posts.unshift({id:Date.now(),author:DB.user.name,avatar:DB.user.avatar||'',role:DB.user.role,isFoundation:false,text:t,img:DRAFT.postImg||'',likes:0,liked:false,shares:0,donatedTotal:0,comments:[]}); document.getElementById('post-text').value=''; clearPostPhoto(); save(); renderFeed(); }
-    function renderFeed(){ const q=(document.getElementById('q-feed').value||'').trim().toLowerCase(); document.getElementById('feed-list').innerHTML=DB.posts.filter(p=>!q||(p.text||'').toLowerCase().includes(q)||(p.author||'').toLowerCase().includes(q)).map(p=>{ const cmts=p.comments||[],openCmt=!!OPEN_CMTS[p.id]; const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`; return `<div class="card"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-body">${esc(p.text)}</div>${p.img?`<img class="post-img" src="${p.img}" alt="" />`:''}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`; }).join(''); }
+    function renderMediaBlock(p, clsImg='post-img', clsVid='post-video'){
+      if (p.video) return `<video class="${clsVid}" src="${p.video}" controls playsinline></video>`;
+      if (p.img) return `<img class="${clsImg}" src="${p.img}" alt="" />`;
+      return '';
+    }
+
+    function addPost(){ const t=document.getElementById('post-text').value.trim(); if(!t&&!DRAFT.postImg&&!DRAFT.postVideo)return alert('লেখা, ছবি বা ভিডিও দিন।'); DB.posts.unshift({id:Date.now(),author:DB.user.name,avatar:DB.user.avatar||'',role:DB.user.role,isFoundation:false,text:t,img:DRAFT.postImg||'',video:DRAFT.postVideo||'',likes:0,liked:false,shares:0,donatedTotal:0,comments:[]}); if(!save()){ DB.posts.shift(); return; } document.getElementById('post-text').value=''; clearPostPhoto(); renderFeed(); }
+    function renderFeed(){ const q=(document.getElementById('q-feed').value||'').trim().toLowerCase(); document.getElementById('feed-list').innerHTML=DB.posts.filter(p=>!q||(p.text||'').toLowerCase().includes(q)||(p.author||'').toLowerCase().includes(q)).map(p=>{ const cmts=p.comments||[],openCmt=!!OPEN_CMTS[p.id]; const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`; return `<div class="card"><div class="post-author"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div class="post-body">${esc(p.text)}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div><div class="post-btns"><button class="p-btn ${p.liked?'active':''}" onclick="toggleLike(${p.id})">👍 লাইক</button><button class="p-btn" onclick="toggleCommentBox(${p.id})">💬 কমেন্ট</button><button class="p-btn" onclick="sharePost(${p.id})">↗️ শেয়ার</button>${p.isFoundation?`<button class="p-btn donate" onclick="openDonateModal(${p.id})">💛 ডোনেশন</button>`:''}</div><div class="cmt-box ${openCmt?'':'hidden'}" id="cmt-box-${p.id}">${cmts.map(c=>`<div class="cmt-item"><b>${esc(c.by)}</b>: ${esc(c.text)}</div>`).join('')}<div class="cmt-row"><input class="cmt-input" id="cmt-inp-${p.id}" placeholder="কমেন্ট লিখুন..." onkeydown="if(event.key==='Enter') addComment(${p.id})" /><button class="btn btn-sm" onclick="addComment(${p.id})">পাঠান</button></div></div></div>`; }).join(''); }
     function toggleLike(id){ const p=DB.posts.find(x=>x.id===id); if(!p)return; p.liked=!p.liked; p.likes=(p.likes||0)+(p.liked?1:-1); save(); renderFeed(); }
     function toggleCommentBox(id){ OPEN_CMTS[id]=!OPEN_CMTS[id]; renderFeed(); }
     function addComment(id){ const inp=document.getElementById('cmt-inp-'+id),t=inp.value.trim(); if(!t)return; const p=DB.posts.find(x=>x.id===id); if(!p)return; p.comments=p.comments||[]; p.comments.push({by:DB.user.name,text:t,at:new Date().toLocaleTimeString()}); OPEN_CMTS[id]=true; save(); renderFeed(); }
@@ -866,12 +937,12 @@
     function openDonateModal(postId){ const p=DB.posts.find(x=>x.id===postId); if(!p)return; DRAFT.donatePostId=postId; document.getElementById('donate-post-title').textContent=p.author+' — '+(p.text||'').slice(0,80); document.getElementById('don-amount').value='500'; document.getElementById('don-txid').value=''; openModal('donate-modal'); }
     function confirmDonation(){ const amt=Math.max(1,Number(document.getElementById('don-amount').value||0)); const method=document.getElementById('don-method').value,txid=document.getElementById('don-txid').value.trim(); const p=DB.posts.find(x=>x.id===DRAFT.donatePostId); if(!p)return; p.donatedTotal=(p.donatedTotal||0)+amt; const rec={id:'DN-'+Math.floor(100000+Math.random()*900000),postId:p.id,donorName:DB.user.name,donorPhone:DB.user.phone,amount:amt,method,txid,at:new Date().toLocaleString()}; DB.donations.unshift(rec); save(); closeModal('donate-modal'); renderFeed(); alert(`ধন্যবাদ! ডোনেশন রশিদ: ${rec.id}`); }
 
-    function addProduct(){ const u=DB.user; if(u.role!=='vendor')return; if(!canVendorSell(u))return alert('দোকান অনুমোদিত নয় বা মেয়াদ শেষ। অ্যাডমিনের অনুমোদন নিন।'); const name=document.getElementById('p-name').value.trim(),price=Number(document.getElementById('p-price').value||0),stock=Number(document.getElementById('p-stock').value||1); if(!name||price<=0)return alert('নাম ও দাম দিন।'); DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:DRAFT.prodImg||''}); DRAFT.prodImg=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='ছবি নেই'; save(); renderShop(); }
+    function addProduct(){ const u=DB.user; if(u.role!=='vendor')return; if(!canVendorSell(u))return alert('দোকান অনুমোদিত নয় বা মেয়াদ শেষ। অ্যাডমিনের অনুমোদন নিন।'); const name=document.getElementById('p-name').value.trim(),price=Number(document.getElementById('p-price').value||0),stock=Number(document.getElementById('p-stock').value||1); if(!name||price<=0)return alert('নাম ও দাম দিন।'); DB.products.unshift({id:Date.now(),name,price,stock,vendor:u.shop||u.name,ownerPhone:u.phone,img:DRAFT.prodImg||'',video:DRAFT.prodVideo||''}); if(!save()){ DB.products.shift(); return; } DRAFT.prodImg=''; DRAFT.prodVideo=''; DRAFT.prodFileName=''; document.getElementById('p-name').value=''; document.getElementById('p-price').value=''; ['f-prod-gallery','f-prod-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); document.getElementById('prod-file-label').textContent='মিডিয়া নেই'; renderShop(); }
 
     function renderCheckoutPaymentInfo(){ const method=document.getElementById('pay-method').value; const box=document.getElementById('checkout-pay-box'); if(method==='COD (ক্যাশ অন ডেলিভারি)'||!DB.cart.length){ box.classList.add('hidden'); return; } const seller=DB.users.find(u=>u.phone===DB.cart[0].ownerPhone)||{}; const acc=seller.payAcc||'01711111111'; const fee=Number(DB.appSettings.deliveryFee||60); const total=DB.cart.reduce((s,x)=>s+x.price*x.qty,0)+fee; box.classList.remove('hidden'); box.innerHTML=`<div><strong>${esc(seller.shop||seller.name||'দোকান')}</strong> • ${esc(method)} নম্বর: <b>${esc(acc)}</b> • পাঠাতে হবে: <b>${fmt(total)}</b></div><button type="button" class="btn btn-sm" onclick="copyPayAcc('${esc(acc)}')">নম্বর কপি</button>`; }
     function copyPayAcc(acc){ if(navigator.clipboard)navigator.clipboard.writeText(acc).catch(()=>{}); alert('নম্বর কপি হয়েছে: '+acc); }
 
-    function renderShop(){ const fee=Number(DB.appSettings.deliveryFee||60); const count=DB.cart.reduce((s,x)=>s+x.qty,0); document.getElementById('cart-badge').textContent=count; document.getElementById('ord-badge').textContent=DB.orders.length; const visibleProducts = DB.products.filter(p => { const seller = DB.users.find(u => u.phone === p.ownerPhone); return !seller || canVendorSell(seller); }); document.getElementById('shop-grid').innerHTML = visibleProducts.length ? visibleProducts.map(p=>{ const avg=p.reviews&&p.reviews.length?(p.reviews.reduce((s,r)=>s+r.rating,0)/p.reviews.length).toFixed(1):''; return `<div class="prod-card"><div class="prod-img" style="${p.img?`background-image:url('${p.img}')`:''}">${p.img?'':'🛍️'}</div><div class="prod-body"><div><small style="color:var(--primary);font-weight:700;">${esc(p.vendor)} • স্টক: ${p.stock} ${avg?`• ★${avg}`:''}</small><div style="font-weight:700;margin:4px 0;">${esc(p.name)}</div></div><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${fmt(p.price)}</strong><button class="btn btn-sm" ${p.stock<=0?'disabled':''} onclick="addCart(${p.id})">${p.stock<=0?'শেষ':'+ কার্ট'}</button></div></div></div>`; }).join('') : '<div class="card" style="color:var(--muted);">বর্তমানে অনুমোদিত কোনো সক্রিয় পণ্য নেই।</div>'; const sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0); document.getElementById('cart-list').innerHTML=DB.cart.length?DB.cart.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span>${esc(x.name)} (${fmt(x.price)})</span><div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},-1)">-</button><b>${x.qty}</b><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},1)">+</button></div></div>`).join('')+`<div style="margin-top:6px;">সাবটোটাল: ${fmt(sub)} | ডেলিভারি: ${fmt(fee)} | <strong>মোট: ${fmt(sub+fee)}</strong></div>`:'কার্ট খালি'; renderCheckoutPaymentInfo(); }
+    function renderShop(){ const fee=Number(DB.appSettings.deliveryFee||60); const count=DB.cart.reduce((s,x)=>s+x.qty,0); document.getElementById('cart-badge').textContent=count; document.getElementById('ord-badge').textContent=DB.orders.length; const visibleProducts = DB.products.filter(p => { const seller = DB.users.find(u => u.phone === p.ownerPhone); return !seller || canVendorSell(seller); }); document.getElementById('shop-grid').innerHTML = visibleProducts.length ? visibleProducts.map(p=>{ const avg=p.reviews&&p.reviews.length?(p.reviews.reduce((s,r)=>s+r.rating,0)/p.reviews.length).toFixed(1):''; const mediaHtml = p.video ? `<video src="${p.video}" muted playsinline></video>` : (p.img ? '' : '🛍️'); return `<div class="prod-card"><div class="prod-img" style="${!p.video&&p.img?`background-image:url('${p.img}')`:''}">${mediaHtml}</div><div class="prod-body"><div><small style="color:var(--primary);font-weight:700;">${esc(p.vendor)} • স্টক: ${p.stock} ${avg?`• ★${avg}`:''}</small><div style="font-weight:700;margin:4px 0;">${esc(p.name)}</div></div><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${fmt(p.price)}</strong><button class="btn btn-sm" ${p.stock<=0?'disabled':''} onclick="addCart(${p.id})">${p.stock<=0?'শেষ':'+ কার্ট'}</button></div></div></div>`; }).join('') : '<div class="card" style="color:var(--muted);">বর্তমানে অনুমোদিত কোনো সক্রিয় পণ্য নেই।</div>'; const sub=DB.cart.reduce((s,x)=>s+x.price*x.qty,0); document.getElementById('cart-list').innerHTML=DB.cart.length?DB.cart.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span>${esc(x.name)} (${fmt(x.price)})</span><div style="display:flex;gap:4px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},-1)">-</button><b>${x.qty}</b><button class="btn btn-ghost btn-sm" onclick="chgQty(${i},1)">+</button></div></div>`).join('')+`<div style="margin-top:6px;">সাবটোটাল: ${fmt(sub)} | ডেলিভারি: ${fmt(fee)} | <strong>মোট: ${fmt(sub+fee)}</strong></div>`:'কার্ট খালি'; renderCheckoutPaymentInfo(); }
     function addCart(id){ const p=DB.products.find(x=>x.id===id); if(!p||p.stock<=0)return; const seller=DB.users.find(u=>u.phone===p.ownerPhone); if(seller && !canVendorSell(seller)) return alert('এই দোকানটি এখনো অনুমোদিত নয় বা মেয়াদ শেষ।'); const ex=DB.cart.find(x=>x.id===id); if(ex){if(ex.qty<p.stock)ex.qty++;}else DB.cart.push({id:p.id,name:p.name,price:p.price,ownerPhone:p.ownerPhone,vendor:p.vendor,qty:1}); save(); renderShop(); }
     function chgQty(idx,d){ const x=DB.cart[idx]; if(!x)return; const p=DB.products.find(pr=>pr.id===x.id); x.qty+=d; if(x.qty<=0)DB.cart.splice(idx,1); else if(p&&x.qty>p.stock)x.qty=p.stock; save(); renderShop(); }
 
@@ -923,20 +994,57 @@
     function approveVendorShop(phone, days=30){ const u=DB.users.find(x=>x.phone===phone); if(!u)return; u.vendorApproved=true; u.rentUntil=Math.max(Date.now(),u.rentUntil||0)+days*864e5; if(DB.user&&DB.user.phone===phone)DB.user={...u}; save(); renderAdminTab('rentals'); renderShop(); if(DB.user&&DB.user.phone===phone)initApp(); alert(`${u.shop||u.name} অনুমোদিত ও +${days} দিন মেয়াদ দেওয়া হয়েছে।`); }
     function revokeVendorShop(phone){ const u=DB.users.find(x=>x.phone===phone); if(!u)return; u.vendorApproved=false; if(DB.user&&DB.user.phone===phone)DB.user={...u}; save(); renderAdminTab('rentals'); renderShop(); if(DB.user&&DB.user.phone===phone)initApp(); alert('দোকানের অনুমোদন স্থগিত করা হয়েছে।'); }
 
-    function onAdmProdPhotoPicked(e){
-      pickCompressed(e, u => {
-        DRAFT.admProdImg = u;
-        const prev = document.getElementById('adm-p-prev');
-        if (prev) { prev.src = u; prev.style.display = 'block'; }
-      }, 800);
+    function renderMediaPreview(imgId, vidId, labelId, imgUrl, vidUrl, name){
+      const imgEl = document.getElementById(imgId);
+      const vidEl = document.getElementById(vidId);
+      const lblEl = document.getElementById(labelId);
+      if (vidUrl) {
+        if (imgEl) { imgEl.src=''; imgEl.style.display='none'; }
+        if (vidEl) { vidEl.src=vidUrl; vidEl.style.display='block'; vidEl.load(); }
+        if (lblEl) lblEl.textContent = '🎥 ' + (name||'ভিডিও');
+      } else if (imgUrl) {
+        if (vidEl) { vidEl.pause(); vidEl.src=''; vidEl.style.display='none'; }
+        if (imgEl) { imgEl.src=imgUrl; imgEl.style.display='block'; }
+        if (lblEl) lblEl.textContent = '🖼️ ' + (name||'ছবি');
+      } else {
+        if (vidEl) { vidEl.pause(); vidEl.src=''; vidEl.style.display='none'; }
+        if (imgEl) { imgEl.src=''; imgEl.style.display='none'; }
+        if (lblEl) lblEl.textContent = 'কোনো ছবি/ভিডিও নির্বাচন করা হয়নি';
+      }
+    }
+
+    function onAdmProdMediaPicked(e){
+      readMediaFile(e, m => {
+        DRAFT.admProdImg = m.kind==='image' ? m.url : '';
+        DRAFT.admProdVideo = m.kind==='video' ? m.url : '';
+        DRAFT.admProdName = m.name;
+        renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', DRAFT.admProdImg, DRAFT.admProdVideo, DRAFT.admProdName);
+      });
     }
     function clearAdmProdPhoto(){
-      DRAFT.admProdImg = '';
-      const inp = document.getElementById('adm-p-img');
-      const prev = document.getElementById('adm-p-prev');
-      if (inp) inp.value = '';
-      if (prev) { prev.src = ''; prev.style.display = 'none'; }
+      DRAFT.admProdImg=''; DRAFT.admProdVideo=''; DRAFT.admProdName='';
+      ['f-adm-p-gallery','f-adm-p-photo-cam','f-adm-p-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      renderMediaPreview('adm-p-prev', 'adm-p-vid-prev', 'adm-p-label', '', '', '');
     }
+
+    function onFndMediaPicked(e){
+      readMediaFile(e, m => {
+        DRAFT.fndImg = m.kind==='image' ? m.url : '';
+        DRAFT.fndVideo = m.kind==='video' ? m.url : '';
+        DRAFT.fndName = m.name;
+        const box = document.getElementById('adm-fnd-preview-box');
+        if (box) box.classList.remove('hidden');
+        renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', DRAFT.fndImg, DRAFT.fndVideo, DRAFT.fndName);
+      });
+    }
+    function clearFndMedia(){
+      DRAFT.fndImg=''; DRAFT.fndVideo=''; DRAFT.fndName='';
+      ['f-fnd-gallery','f-fnd-photo-cam','f-fnd-video-cam'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      const box = document.getElementById('adm-fnd-preview-box');
+      if (box) box.classList.add('hidden');
+      renderMediaPreview('adm-fnd-prev', 'adm-fnd-vid-prev', 'adm-fnd-label', '', '', '');
+    }
+    function setQuickFndPost(txt){ const ta=document.getElementById('adm-fnd-txt'); if(ta && !ta.value.trim()) ta.value=txt; if(ta) ta.focus(); }
 
     function renderAdminTab(tab){
       ACTIVE_ADMIN_TAB = tab;
@@ -960,9 +1068,52 @@
       } else if(tab==='users'){
         box.innerHTML = '<h3 style="margin-bottom:12px;">সদস্য তালিকা</h3>' + DB.users.map(u=>{const g=u.gps?` • <a href="https://maps.google.com/?q=${u.gps.lat},${u.gps.lng}" target="_blank">GPS ম্যাপ</a>`:'';return `<div class="box-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><strong>${esc(u.name)}</strong> (${u.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}) • ${esc(u.phone)}${g}</div><button class="btn btn-sm ${u.status==='BANNED'?'btn-green':'btn-danger'}" onclick="banUser('${u.phone}')">${u.status==='BANNED'?'সক্রিয়':'বাতিল/ব্যান'}</button></div>`;}).join('');
       } else if(tab==='posts'){
-        box.innerHTML = `<h3 style="margin-bottom:12px;">পোস্ট চেক ও ফাউন্ডেশন পোস্ট</h3><div class="box-row" style="margin-bottom:10px;"><input class="inp" id="adm-fnd-txt" placeholder="ফাউন্ডেশনের নতুন পোস্ট লিখুন..." /><button class="btn btn-accent btn-sm" onclick="addFoundationPost()">ফাউন্ডেশন পোস্ট দিন</button></div>` + DB.posts.map(p=>`<div class="box-row"><strong>${esc(p.author)}</strong><div>${esc(p.text||'')}</div>${p.img?`<img class="proof-img" src="${p.img}" alt="" />`:''}<button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="delPost(${p.id})">ডিলিট</button></div>`).join('');
+        DRAFT.fndImg=''; DRAFT.fndVideo=''; DRAFT.fndName='';
+        box.innerHTML = `
+          <h3 style="margin-bottom:12px;">পোস্ট চেক ও ফাউন্ডেশন পোস্ট</h3>
+          <div class="card" style="box-shadow:none;background:#fafbfd;">
+            <div class="quick-bar">
+              <button type="button" class="quick-chip" onclick="setQuickFndPost('মানবিক সহায়তা ও শিক্ষা তহবিলে এগিয়ে আসুন।')">💛 সহায়তা আহ্বান</button>
+              <button type="button" class="quick-chip" onclick="setQuickFndPost('আজকের ফাউন্ডেশন আপডেট: ')">📢 আপডেট</button>
+              <button type="button" class="quick-chip" onclick="setQuickFndPost('দোয়া ও সালাম জানাই সবাইকে।')">🕌 সালাম ও দোয়া</button>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;">
+              <img class="avatar-sm" src="${(DB.user&&DB.user.avatar)||DEF_AV}" alt="" />
+              <textarea class="inp" id="adm-fnd-txt" rows="3" placeholder="ফাউন্ডেশনের নতুন পোস্ট লিখুন..." style="resize:vertical;margin:0;flex:1;"></textarea>
+            </div>
+            <div id="adm-fnd-preview-box" class="composer-preview hidden">
+              <img id="adm-fnd-prev" style="display:none;width:100%;max-height:260px;object-fit:cover;" alt="" />
+              <video id="adm-fnd-vid-prev" style="display:none;width:100%;max-height:260px;background:#0f172a;" controls playsinline></video>
+              <div class="composer-preview-bar">
+                <span id="adm-fnd-label">মিডিয়া</span>
+                <button type="button" class="btn btn-danger btn-sm" onclick="clearFndMedia()">✕ বাদ</button>
+              </div>
+            </div>
+            <div class="composer-foot">
+              <div class="media-actions">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-fnd-gallery').click()">🖼️ গ্যালারি</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-fnd-photo-cam').click()">📷 ছবি</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-fnd-video-cam').click()">🎥 ভিডিও</button>
+              </div>
+              <button class="btn btn-accent btn-sm" onclick="addFoundationPost()">ফাউন্ডেশন পোস্ট দিন</button>
+            </div>
+          </div>
+          ${DB.posts.map(p=>{
+            const cmts=p.comments||[];
+            const badge=p.isFoundation?'<span class="pill pill-fnd">ফাউন্ডেশন</span>':`<span class="pill pill-biz">${p.role==='vendor'?'উদ্যোক্তা':'সাধারণ'}</span>`;
+            return `<div class="card" style="box-shadow:none;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                <div class="post-author" style="margin:0;"><img class="avatar-sm" src="${p.avatar||DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div>
+                <button class="btn btn-danger btn-sm" onclick="delPost(${p.id})">ডিলিট</button>
+              </div>
+              <div class="post-body">${esc(p.text||'')}</div>
+              ${renderMediaBlock(p)}
+              <div class="post-meta"><span>👍 ${p.likes||0} • 💬 ${cmts.length} • ↗️ ${p.shares||0}</span>${p.isFoundation?`<span>সংগৃহীত: ${fmt(p.donatedTotal||0)}</span>`:''}</div>
+            </div>`;
+          }).join('')}
+        `;
       } else if(tab==='personal'){
-        DRAFT.admProdImg = '';
+        DRAFT.admProdImg=''; DRAFT.admProdVideo=''; DRAFT.admProdName='';
         box.innerHTML = `
           <h3 style="margin-bottom:12px;">পার্সোনাল শপে নতুন পণ্য যোগ করুন</h3>
           <div class="form-grid">
@@ -971,12 +1122,21 @@
           </div>
           <div class="form-grid">
             <div><label>স্টক</label><input class="inp" id="adm-p-stock" type="number" value="50" /></div>
-            <div><label>পণ্যের ছবি (গ্যালারি / ক্যামেরা)</label><input type="file" id="adm-p-img" accept="image/*" class="inp" style="padding:8px;" onchange="onAdmProdPhotoPicked(event)" /></div>
+            <div>
+              <label>পণ্যের ছবি বা ভিডিও</label>
+              <div class="media-picker-bar">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-gallery').click()">🖼️ গ্যালারি</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-photo-cam').click()">📷 ছবি</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-adm-p-video-cam').click()">🎥 ভিডিও</button>
+              </div>
+              <div id="adm-p-label" style="font-size:.78rem;color:var(--muted);">কোনো ছবি/ভিডিও নির্বাচন করা হয়নি</div>
+            </div>
           </div>
           <img id="adm-p-prev" class="adm-img-preview" alt="Preview" />
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <video id="adm-p-vid-prev" class="adm-img-preview" controls playsinline></video>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
             <button class="btn btn-green" onclick="addPersonalProd()">পার্সোনাল শপে যোগ করুন</button>
-            <button type="button" class="btn btn-ghost" onclick="clearAdmProdPhoto()">ছবি মুছুন</button>
+            <button type="button" class="btn btn-ghost" onclick="clearAdmProdPhoto()">মিডিয়া মুছুন</button>
           </div>
         `;
       } else if(tab==='settings'){
@@ -987,7 +1147,7 @@
       }
     }
 
-    function addFoundationPost(){const t=document.getElementById('adm-fnd-txt').value.trim();if(!t)return alert('পোস্টের লেখা দিন।');DB.posts.unshift({id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:'',likes:0,liked:false,shares:0,donatedTotal:0,comments:[]});save();renderAdminTab('posts');renderFeed();alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');}
+    function addFoundationPost(){const t=document.getElementById('adm-fnd-txt').value.trim();if(!t&&!DRAFT.fndImg&&!DRAFT.fndVideo)return alert('পোস্টের লেখা, ছবি বা ভিডিও দিন।');DB.posts.unshift({id:Date.now(),author:'আল মুসাফিরুন ফাউন্ডেশন',avatar:'',role:'foundation',isFoundation:true,text:t,img:DRAFT.fndImg||'',video:DRAFT.fndVideo||'',likes:0,liked:false,shares:0,donatedTotal:0,comments:[]});if(!save()){DB.posts.shift();return;}clearFndMedia();renderAdminTab('posts');renderFeed();alert('ফাউন্ডেশন পোস্ট যুক্ত হয়েছে।');}
     function approveRenewal(rid){const r=DB.renewals.find(x=>x.id===rid);if(!r||r.status!=='Pending')return;const u=DB.users.find(x=>x.phone===r.phone);if(!u)return;u.vendorApproved=true;u.rentUntil=Math.max(Date.now(),u.rentUntil||0)+Number(r.days||30)*864e5;r.status='Approved';if(DB.user&&DB.user.phone===u.phone)DB.user={...u};save();renderAdminTab('renewals');if(DB.user&&DB.user.phone===u.phone)initApp();alert('রেনুয়াল কনফার্ম হয়েছে।');}
     function toggleFreeRent(phone){const u=DB.users.find(x=>x.phone===phone);if(!u)return;u.isFreeRent=!u.isFreeRent;if(u.isFreeRent)u.vendorApproved=true;if(DB.user&&DB.user.phone===phone)DB.user={...u};save();renderAdminTab('rentals');renderShop();if(DB.user&&DB.user.phone===phone)initApp();}
     function saveAppSettings(){DB.appSettings.name=document.getElementById('cfg-name').value.trim()||'আল মুসাফিরুন';DB.appSettings.deliveryFee=Math.max(0,Number(document.getElementById('cfg-fee').value||0));DB.appSettings.primary=document.getElementById('cfg-color').value||'#0f766e';if(DRAFT.logoImg){DB.appSettings.logo=DRAFT.logoImg;DRAFT.logoImg='';}save();applyBranding();renderShop();alert('সেভ হয়েছে।');}
@@ -1000,10 +1160,11 @@
       const p=Number(document.getElementById('adm-p-price').value||0);
       const st=Math.max(1,Number(document.getElementById('adm-p-stock')?.value||50));
       if(!n||p<=0)return alert('পণ্যের নাম ও সঠিক দাম দিন।');
-      DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:DRAFT.admProdImg||''});
-      save(); renderShop(); clearAdmProdPhoto();
+      DB.products.unshift({id:Date.now(),name:n,price:p,stock:st,vendor:'আল মুসাফিরুন পার্সোনাল শপ',ownerPhone:'01711111111',img:DRAFT.admProdImg||'',video:DRAFT.admProdVideo||''});
+      if(!save()){DB.products.shift();return;}
+      renderShop(); clearAdmProdPhoto();
       document.getElementById('adm-p-name').value=''; document.getElementById('adm-p-price').value='';
-      alert('ছবিসহ পার্সোনাল শপে যুক্ত হয়েছে।');
+      alert('পার্সোনাল শপে যুক্ত হয়েছে।');
     }
     function saveAdminPin(){const p=document.getElementById('adm-new-pin').value;if(!isStrong(p))return alert('স্ট্রং PIN দিন।');DB.adminPin=p;save();alert('Admin PIN আপডেট হয়েছে।');}
 
