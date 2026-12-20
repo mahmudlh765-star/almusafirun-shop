@@ -895,6 +895,30 @@
     navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
   }
 })();
+    const ORDER_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
+
+function sendOrderToSheet(order) {
+  if (!ORDER_SHEET_URL || ORDER_SHEET_URL.includes('YOUR_COPIED_WEB_APP_URL_HERE')) {
+    return Promise.resolve(false);
+  }
+  return fetch(ORDER_SHEET_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      orderId: order.id || ('ORD-' + Date.now()),
+      name: order.name || '',
+      phone: order.phone || '',
+      address: order.address || '',
+      items: Array.isArray(order.items) ? order.items.join(', ') : (order.items || ''),
+      total: order.total || 0,
+      note: order.note || '',
+      status: 'Pending'
+    })
+  })
+    .then(() => true)
+    .catch(() => false);
+}
     initApp();
   </script>
 </body>
