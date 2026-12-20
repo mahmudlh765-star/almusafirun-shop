@@ -779,10 +779,71 @@
     function applyBranding(){ const s=DB.appSettings; document.title=s.name||'আল মুসাফিরুন'; document.documentElement.style.setProperty('--primary',s.primary||'#0f766e'); document.getElementById('tb-brand-name').textContent=s.name||'আল মুসাফিরুন'; document.getElementById('auth-brand-title').innerHTML=(s.logo?`<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />`:'🕌 ')+esc(s.name||'আল মুসাফিরুন'); document.getElementById('secret-logo').innerHTML=s.logo?`<img src="${s.logo}" alt="Logo" />`:'ম'; }
 
     function syncAdminModalUI(){ document.getElementById('admin-lock').classList.toggle('hidden',ADMIN_AUTHED); document.getElementById('admin-body').classList.toggle('hidden',!ADMIN_AUTHED); document.getElementById('admin-logout-btn').classList.toggle('hidden',!ADMIN_AUTHED); if(ADMIN_AUTHED)renderAdminTab('rentals'); }
-    function handleLogoTap(){ LOGO_TAPS++; clearTimeout(LOGO_TIMER); LOGO_TIMER=setTimeout(()=>LOGO_TAPS=0,1400); if(LOGO_TAPS>=5){LOGO_TAPS=0;document.getElementById('admin-err').textContent='';syncAdminModalUI();openModal('admin-modal');} }
-    function unlockAdmin(){ const now=Date.now(); if(ADMIN_LOCK_UNTIL>now){document.getElementById('admin-err').textContent='অনেকবার ভুল চেষ্টা। পরে চেষ্টা করুন।';return;} if(document.getElementById('admin-pin-inp').value!==DB.adminPin){ADMIN_FAILS++;if(ADMIN_FAILS>=3){ADMIN_LOCK_UNTIL=now+60000;ADMIN_FAILS=0;}document.getElementById('admin-err').textContent='ভুল PIN!';return;} document.getElementById('admin-pin-inp').value=''; ADMIN_AUTHED=true; syncAdminModalUI(); }
-    function logoutAdmin(){ ADMIN_AUTHED=false; document.getElementById('admin-pin-inp').value=''; document.getElementById('admin-err').textContent=''; syncAdminModalUI(); closeModal('admin-modal'); }
+    const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
+let ADMIN_OTP_PENDING = false;
 
+function isAdminOtpValid() {
+  const exp = Number(sessionStorage.getItem('adminOtpExp') || 0);
+  return sessionStorage.getItem('adminAuthOk') === '1' && Date.now() < exp;
+}
+
+function handleLogoTap() {
+  LOGO_TAPS++;
+  clearTimeout(LOGO_TIMER);
+  LOGO_TIMER = setTimeout(() => { LOGO_TAPS = 0; }, 1400);
+  if (LOGO_TAPS >= 5) {
+    LOGO_TAPS = 0;
+    if (isAdminOtpValid()) { ADMIN_AUTHED = true; syncAdminModalUI(); return; }
+    ADMIN_AUTHED = false;
+    ADMIN_OTP_PENDING = false;
+    syncAdminModalUI();
+    const el = document.getElementById('admin-pin-inp');
+    if (el) { el.value = ''; el.focus(); }
+  }
+}
+
+async function unlockAdmin() {
+  const pin = (document.getElementById('admin-pin-inp')?.value || '').trim();
+  const otp = (document.getElementById('admin-otp-inp')?.value || '').trim();
+  const err = document.getElementById('admin-err');
+
+  if (!ADMIN_OTP_PENDING) {
+    if (!pin) { if (err) err.textContent = 'গোপন PIN দিন।'; return; }
+    const res = await fetch(ADMIN_OTP_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'sendAdminOtp', pin })
+    }).then(r => r.json()).catch(() => null);
+    if (!res?.ok) { if (err) err.textContent = res?.message || 'OTP পাঠানো যায়নি।'; return; }
+    ADMIN_OTP_PENDING = true;
+    if (err) err.textContent = 'ইমেইলে কোড পাঠানো হয়েছে। কোডটি দিন।';
+    return;
+  }
+
+    
+  else {const vRes = await fetch(ADMIN_OTP_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'verifyAdminOtp', pin, otp })
+  }).then(r => r.json()).catch(() => null);
+  if (!vRes?.ok) { if (err) err.textContent = vRes?.message || 'OTP ভুল।'; return; }
+
+  ADMIN_AUTHED = true;
+  ADMIN_OTP_PENDING = false;
+  sessionStorage.setItem('adminAuthOk', '1');
+  sessionStorage.setItem('adminOtpExp', String(Date.now() + 30 * 60 * 1000));
+  if (err) err.textContent = '';
+  syncAdminModalUI();
+}
+}
+
+function logoutAdmin() {
+  ADMIN_AUTHED = false;
+  ADMIN_OTP_PENDING = false;
+  sessionStorage.removeItem('adminAuthOk');
+  sessionStorage.removeItem('adminOtpExp');
+  syncAdminModalUI();
+}
     function handleLogin(e){ e.preventDefault(); const k=document.getElementById('login-key').value.trim().toLowerCase(),p=document.getElementById('login-pass').value; const u=DB.users.find(x=>(x.phone.toLowerCase()===k||x.email.toLowerCase()===k)&&x.pass===p); if(!u)return alert('তথ্য সঠিক নয়।'); if(u.status==='BANNED')return alert('অ্যাকাউন্টটি বাতিল/ব্যান করা হয়েছে।'); DB.user=u; save(); initApp(); }
     function handleRegister(e){
       e.preventDefault();
