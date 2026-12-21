@@ -745,6 +745,15 @@
       return Number.isFinite(v) && v > 0 ? v : 10;
     };
 
+    const getVerifiedDonorCount = postId => {
+      const uniqueDonors = new Set(
+        (DB.donations || [])
+          .filter(d => d.postId === postId && d.status === 'Verified')
+          .map(d => d.donorPhone || d.donorName || d.id)
+      );
+      return uniqueDonors.size;
+    };
+
     const save = () => {
       try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; }
       catch { alert('মিডিয়ার সাইজ বড় হওয়ায় ব্রাউজারে সেভ করা যাচ্ছে না; ছোট ফাইল দিন।'); return false; }
@@ -1429,7 +1438,7 @@
             ${renderMediaBlock(p)}
             <div class="post-meta">
               <span>👍 ${p.likes || 0} • 💬 ${cmts.length} • ↗️ ${p.shares || 0}</span>
-              ${p.isFoundation ? `<span>ভেরিফায়েড সংগৃহীত: ${fmt(p.donatedTotal || 0)}</span>` : ''}
+              ${p.isFoundation ? `<span>💛 ${getVerifiedDonorCount(p.id)} জন ডোনার</span>` : ''}
             </div>
             <div class="post-btns">
               <button class="p-btn ${p.liked ? 'active' : ''}" onclick="toggleLike(${p.id})">👍 লাইক</button>
@@ -1505,7 +1514,7 @@
       pushNotif(d.donorPhone, '✅ ডোনেশন ভেরিফায়েড', `আপনার ${fmt(d.amount)} ডোনেশন (${d.id}) কনফার্ম হয়েছে।`, 'feed');
       renderFeed();
       if (ADMIN_AUTHED) renderAdminTab('donations');
-      alert('ডোনেশন ভেরিফায়েড ও পোস্টে যোগ হয়েছে।');
+      alert('ডোনেশন ভেরিফায়েড হয়েছে।');
     }
 
     function openDonationReceipt(did) {
@@ -1957,7 +1966,7 @@
           ${filteredPosts.map(p => {
             const cmts = p.comments || [];
             const badge = p.isFoundation ? '<span class="pill pill-fnd">ফাউন্ডেশন</span>' : `<span class="pill pill-biz">${p.role === 'vendor' ? 'উদ্যোক্তা' : 'সাধারণ'}</span>`;
-            return `<div class="card" style="box-shadow:none;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><div class="post-author" style="margin:0;"><img class="avatar-sm" src="${p.avatar || DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editAdminPost(${p.id})">✏️ এডিট</button><button class="btn btn-danger btn-sm" onclick="delPost(${p.id})">ডিলিট</button></div></div><div class="post-body">${esc(p.text || '')}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes || 0} • 💬 ${cmts.length} • ↗️ ${p.shares || 0}</span>${p.isFoundation ? `<span>ভেরিফায়েড সংগৃহীত: ${fmt(p.donatedTotal || 0)}</span>` : ''}</div></div>`;
+            return `<div class="card" style="box-shadow:none;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><div class="post-author" style="margin:0;"><img class="avatar-sm" src="${p.avatar || DEF_AV}" alt="" /><div><strong>${esc(p.author)}</strong> ${badge}</div></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editAdminPost(${p.id})">✏️ এডিট</button><button class="btn btn-danger btn-sm" onclick="delPost(${p.id})">ডিলিট</button></div></div><div class="post-body">${esc(p.text || '')}</div>${renderMediaBlock(p)}<div class="post-meta"><span>👍 ${p.likes || 0} • 💬 ${cmts.length} • ↗️ ${p.shares || 0}</span>${p.isFoundation ? `<span>💛 ${getVerifiedDonorCount(p.id)} জন ডোনার</span>` : ''}</div></div>`;
           }).join('')}
         `;
       } else if (tab === 'personal') {
