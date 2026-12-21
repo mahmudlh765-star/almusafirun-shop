@@ -562,6 +562,7 @@
         <button type="button" class="admin-nav-btn" data-tab="renewals" onclick="renderAdminTab('renewals')">🔄 রেনুয়াল রিকোয়েস্ট</button>
         <button type="button" class="admin-nav-btn" data-tab="personal_orders" onclick="renderAdminTab('personal_orders')">📦 পার্সোনাল শপ অর্ডার</button>
         <button type="button" class="admin-nav-btn" data-tab="donations" onclick="renderAdminTab('donations')">💛 ডোনেশন লগ</button>
+        <button type="button" class="admin-nav-btn" data-tab="donation_settings" onclick="renderAdminTab('donation_settings')">💳 ডোনেশন সেটিংস</button>
         <button type="button" class="admin-nav-btn" data-tab="users" onclick="renderAdminTab('users')">👥 সদস্য তালিকা</button>
         <button type="button" class="admin-nav-btn" data-tab="posts" onclick="renderAdminTab('posts')">📝 পোস্ট চেক</button>
         <button type="button" class="admin-nav-btn" data-tab="personal" onclick="renderAdminTab('personal')">🛍️ পার্সোনাল শপ</button>
@@ -614,19 +615,11 @@
       <div class="modal-head"><strong>💛 ফাউন্ডেশন ডোনেশন</strong><button class="icon-circle" onclick="closeModal('donate-modal')">✕</button></div>
       <div class="modal-body">
         <div id="donate-post-title" style="font-size:.88rem;color:var(--muted);margin-bottom:10px;"></div>
-        <div class="pay-info-box">
-          <div>ফাউন্ডেশন বিকাশ/নগদ: <b>01711111111</b></div>
-          <button type="button" class="btn btn-sm" onclick="copyPayAcc('01711111111')">নম্বর কপি</button>
-        </div>
+        <div id="donate-pay-info-box" class="pay-info-box"></div>
         <label>পরিমাণ (৳)</label>
         <input class="inp" id="don-amount" type="number" value="500" />
         <label>মাধ্যম</label>
-        <select class="inp" id="don-method">
-          <option>বিকাশ</option>
-          <option>নগদ</option>
-          <option>ব্যাংক</option>
-          <option>ক্যাশ</option>
-        </select>
+        <select class="inp" id="don-method" onchange="renderDonatePaymentBox()"></select>
         <label>TxID / রেফারেন্স (ভেরিফিকেশনের জন্য বাধ্যতামূলক)</label>
         <input class="inp" id="don-txid" placeholder="যেমন: TX987654" required />
         <div style="font-size:.78rem;color:#92400e;background:#fef3c7;padding:8px 10px;border-radius:8px;margin-bottom:10px;">
@@ -705,6 +698,21 @@
     let OPEN_POST_MENU_ID = null;
     const OPEN_CMTS = {};
 
+    const defaultDonationPayments = () => ({
+      bkash: { enabled: true, label: 'বিকাশ', number: '01711111111', type: 'Personal' },
+      nagad: { enabled: true, label: 'নগদ', number: '01711111111', type: 'Personal' },
+      bank: {
+        enabled: true,
+        label: 'ব্যাংক',
+        bankName: 'আল-আরাফাহ্ ইসলামী ব্যাংক',
+        accountName: 'Al Musafirun Foundation',
+        accountNumber: '0000-000000',
+        branch: 'ঢাকা',
+        routing: ''
+      },
+      cash: { enabled: true, label: 'ক্যাশ', note: 'সরাসরি ফাউন্ডেশন প্রতিনিধি বা অফিসে জমা দিন' }
+    });
+
     const isStrong = p => typeof p === 'string' && p.length >= 8 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
     const checkPwdUI = (inpId, hintId) => {
       const p = document.getElementById(inpId).value;
@@ -717,6 +725,7 @@
       user: null,
       adminPin: 'Admin@2026',
       appSettings: { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '', maxVideoMb: 10 },
+      donationPayments: defaultDonationPayments(),
       users: [
         { name: 'আল মুসাফিরুন শপ', phone: '01711111111', email: 'shop@almusafirun.bd', address: 'ঢাকা', gps: null, avatar: '', cover: '', pass: 'Shop@2026', role: 'vendor', vendorApproved: true, status: 'ACTIVE', shop: 'আল মুসাফিরুন পার্সোনাল শপ', payType: 'বিকাশ', payAcc: '01711111111', rentUntil: Date.now() + 365 * 864e5, isFreeRent: false, contractSigned: true, contractAt: '2026-01-01' },
         { name: 'সাধারণ ক্রেতা', phone: '01722222222', email: 'buyer@almusafirun.bd', address: 'মিরপুর, ঢাকা', gps: null, avatar: '', cover: '', pass: 'Buyer@2026', role: 'customer', vendorApproved: false, status: 'ACTIVE', shop: '', payType: '', payAcc: '', rentUntil: 0, isFreeRent: false, contractSigned: false, contractAt: '' }
@@ -738,6 +747,14 @@
     let DB = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
     if (!DB.appSettings) DB.appSettings = { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '', maxVideoMb: 10 };
     if (typeof DB.appSettings.maxVideoMb !== 'number' || DB.appSettings.maxVideoMb <= 0) DB.appSettings.maxVideoMb = 10;
+    const defPay = defaultDonationPayments();
+    if (!DB.donationPayments) DB.donationPayments = defPay;
+    else {
+      DB.donationPayments.bkash = { ...defPay.bkash, ...(DB.donationPayments.bkash || {}) };
+      DB.donationPayments.nagad = { ...defPay.nagad, ...(DB.donationPayments.nagad || {}) };
+      DB.donationPayments.bank = { ...defPay.bank, ...(DB.donationPayments.bank || {}) };
+      DB.donationPayments.cash = { ...defPay.cash, ...(DB.donationPayments.cash || {}) };
+    }
     ['stories', 'renewals', 'donations', 'notifications', 'inquiries'].forEach(k => { if (!DB[k]) DB[k] = []; });
 
     const getMaxVideoMb = () => {
@@ -752,6 +769,55 @@
           .map(d => d.donorPhone || d.donorName || d.id)
       );
       return uniqueDonors.size;
+    };
+
+    const getEnabledDonationMethods = () => {
+      const dp = DB.donationPayments || defaultDonationPayments();
+      const list = [];
+      if (dp.bkash?.enabled) list.push({ key: 'bkash', value: 'বিকাশ', label: dp.bkash.label || 'বিকাশ' });
+      if (dp.nagad?.enabled) list.push({ key: 'nagad', value: 'নগদ', label: dp.nagad.label || 'নগদ' });
+      if (dp.bank?.enabled) list.push({ key: 'bank', value: 'ব্যাংক', label: dp.bank.label || 'ব্যাংক' });
+      if (dp.cash?.enabled) list.push({ key: 'cash', value: 'ক্যাশ', label: dp.cash.label || 'ক্যাশ' });
+      return list.length ? list : [{ key: 'bkash', value: 'বিকাশ', label: 'বিকাশ' }];
+    };
+
+    const getDonationMethodConfig = methodValue => {
+      const dp = DB.donationPayments || defaultDonationPayments();
+      if (methodValue === 'নগদ') return { key: 'nagad', cfg: dp.nagad };
+      if (methodValue === 'ব্যাংক') return { key: 'bank', cfg: dp.bank };
+      if (methodValue === 'ক্যাশ') return { key: 'cash', cfg: dp.cash };
+      return { key: 'bkash', cfg: dp.bkash };
+    };
+
+    const renderDonatePaymentBox = () => {
+      const sel = document.getElementById('don-method');
+      const box = document.getElementById('donate-pay-info-box');
+      if (!sel || !box) return;
+      const val = sel.value || 'বিকাশ';
+      const { key, cfg } = getDonationMethodConfig(val);
+      if (key === 'bank') {
+        const accNo = (cfg?.accountNumber || '').trim();
+        const details = [
+          cfg?.bankName ? `ব্যাংক: <b>${esc(cfg.bankName)}</b>` : '',
+          cfg?.accountName ? `হিসাব: <b>${esc(cfg.accountName)}</b>` : '',
+          accNo ? `নম্বর: <b>${esc(accNo)}</b>` : '',
+          cfg?.branch ? `শাখা: ${esc(cfg.branch)}` : '',
+          cfg?.routing ? `রাউটিং: ${esc(cfg.routing)}` : ''
+        ].filter(Boolean).join(' • ');
+        box.innerHTML = `
+          <div>${details || 'ব্যাংক তথ্য সেট করা হয়নি'}</div>
+          ${accNo ? `<button type="button" class="btn btn-sm" onclick="copyPayAcc('${esc(accNo)}')">নম্বর কপি</button>` : ''}
+        `;
+      } else if (key === 'cash') {
+        box.innerHTML = `<div>${esc(cfg?.note || 'সরাসরি ফাউন্ডেশন প্রতিনিধি বা অফিসে জমা দিন')}</div>`;
+      } else {
+        const num = (cfg?.number || '').trim();
+        const typeLbl = cfg?.type ? ` (${esc(cfg.type)})` : '';
+        box.innerHTML = `
+          <div>ফাউন্ডেশন ${esc(cfg?.label || val)}${typeLbl}: <b>${esc(num || 'সেট করা হয়নি')}</b></div>
+          ${num ? `<button type="button" class="btn btn-sm" onclick="copyPayAcc('${esc(num)}')">নম্বর কপি</button>` : ''}
+        `;
+      }
     };
 
     const save = () => {
@@ -1438,7 +1504,7 @@
             ${renderMediaBlock(p)}
             <div class="post-meta">
               <span>👍 ${p.likes || 0} • 💬 ${cmts.length} • ↗️ ${p.shares || 0}</span>
-              ${p.isFoundation ? `<span>💛 ${getVerifiedDonorCount(p.id)}</span>` : ''}
+              ${p.isFoundation ? `<span>💛 ${getVerifiedDonorCount(p.id)} জন ডোনার</span>` : ''}
             </div>
             <div class="post-btns">
               <button class="p-btn ${p.liked ? 'active' : ''}" onclick="toggleLike(${p.id})">👍 লাইক</button>
@@ -1470,8 +1536,12 @@
       DRAFT.donatePostId = postId;
       document.getElementById('donate-post-title').textContent = p.author + ' — ' + (p.text || '').slice(0, 80);
       document.getElementById('don-amount').value = '500';
-      document.getElementById('don-method').value = 'বিকাশ';
+      const methods = getEnabledDonationMethods();
+      const sel = document.getElementById('don-method');
+      sel.innerHTML = methods.map(m => `<option value="${esc(m.value)}">${esc(m.label)}</option>`).join('');
+      sel.value = methods[0].value;
       document.getElementById('don-txid').value = '';
+      renderDonatePaymentBox();
       openModal('donate-modal');
     }
 
@@ -1859,6 +1929,49 @@
     function deleteAdminProduct(id) { if (!confirm('এই পণ্যটি ডিলিট করতে চান?')) return; DB.products = DB.products.filter(x => x.id !== id); DB.cart = DB.cart.filter(x => x.id !== id); save(); renderShop(); renderAdminTab('personal'); }
     function editAdminPost(id) { const p = DB.posts.find(x => x.id === id); if (!p) return; const nextText = prompt('পোস্টের নতুন লেখা:', p.text || ''); if (nextText === null) return; p.text = nextText.trim(); save(); renderFeed(); renderAdminTab('posts'); }
 
+    function saveDonationPayments() {
+      const dp = DB.donationPayments || defaultDonationPayments();
+      DB.donationPayments = {
+        bkash: {
+          enabled: !!document.getElementById('dp-bkash-en')?.checked,
+          label: 'বিকাশ',
+          number: (document.getElementById('dp-bkash-num')?.value || '').trim(),
+          type: document.getElementById('dp-bkash-type')?.value || 'Personal'
+        },
+        nagad: {
+          enabled: !!document.getElementById('dp-nagad-en')?.checked,
+          label: 'নগদ',
+          number: (document.getElementById('dp-nagad-num')?.value || '').trim(),
+          type: document.getElementById('dp-nagad-type')?.value || 'Personal'
+        },
+        bank: {
+          enabled: !!document.getElementById('dp-bank-en')?.checked,
+          label: 'ব্যাংক',
+          bankName: (document.getElementById('dp-bank-name')?.value || '').trim(),
+          accountName: (document.getElementById('dp-bank-acc-name')?.value || '').trim(),
+          accountNumber: (document.getElementById('dp-bank-acc-num')?.value || '').trim(),
+          branch: (document.getElementById('dp-bank-branch')?.value || '').trim(),
+          routing: (document.getElementById('dp-bank-routing')?.value || '').trim()
+        },
+        cash: {
+          enabled: !!document.getElementById('dp-cash-en')?.checked,
+          label: 'ক্যাশ',
+          note: (document.getElementById('dp-cash-note')?.value || '').trim() || dp.cash?.note || ''
+        }
+      };
+      save();
+      renderDonatePaymentBox();
+      alert('ডোনেশন পেমেন্ট সেটিংস সেভ হয়েছে ✓');
+    }
+
+    function resetDonationPayments() {
+      if (!confirm('ডিফল্ট ডোনেশন সেটিংসে ফিরে যেতে চান?')) return;
+      DB.donationPayments = defaultDonationPayments();
+      save();
+      renderAdminTab('donation_settings');
+      renderDonatePaymentBox();
+    }
+
     function filterAdminTab(inputId, tab) {
       const inp = document.getElementById(inputId);
       const caret = inp ? inp.selectionStart : null;
@@ -1914,6 +2027,63 @@
           const ok = d.status === 'Verified';
           return `<div class="box-row"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><strong>${esc(d.id)} • ${esc(d.donorName)}</strong> <span class="pill ${ok ? 'pill-ok' : 'pill-ord'}">${ok ? 'Verified ✓' : 'Pending'}</span></div><div style="font-size:.83rem;color:var(--muted);margin:4px 0;">${fmt(d.amount)} • ${esc(d.method)} • TxID: <b>${esc(d.txid || 'নেই')}</b> • ${esc(d.at)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${!ok ? `<button class="btn btn-green btn-sm" onclick="verifyDonation('${d.id}')">✓ পেমেন্ট কনফার্ম</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="openDonationReceipt('${d.id}')">🧾 রশিদ</button></div></div>`;
         }).join('') : '<div style="color:var(--muted);">কোনো ডোনেশন নেই।</div>');
+      } else if (tab === 'donation_settings') {
+        const dp = DB.donationPayments || defaultDonationPayments();
+        box.innerHTML = `
+          <h3 style="margin-bottom:6px;">💳 ডোনেশন পেমেন্ট সেটিংস</h3>
+          <p style="font-size:.85rem;color:var(--muted);margin-bottom:14px;">কোড না বদলেই ফাউন্ডেশন ডোনেশনের বিকাশ, নগদ, ব্যাংক ও ক্যাশ তথ্য এডিট করুন।</p>
+
+          <div class="box-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>বিকাশ (bKash)</strong>
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" id="dp-bkash-en" ${dp.bkash?.enabled ? 'checked' : ''} /> চালু</label>
+            </div>
+            <div class="form-grid">
+              <div><label>বিকাশ নম্বর</label><input class="inp" id="dp-bkash-num" value="${esc(dp.bkash?.number || '')}" placeholder="017XXXXXXXX" style="margin:0;" /></div>
+              <div><label>অ্যাকাউন্টের ধরন</label><select class="inp" id="dp-bkash-type" style="margin:0;"><option value="Personal" ${dp.bkash?.type === 'Personal' ? 'selected' : ''}>Personal</option><option value="Merchant" ${dp.bkash?.type === 'Merchant' ? 'selected' : ''}>Merchant</option><option value="Agent" ${dp.bkash?.type === 'Agent' ? 'selected' : ''}>Agent</option></select></div>
+            </div>
+          </div>
+
+          <div class="box-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>নগদ (Nagad)</strong>
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" id="dp-nagad-en" ${dp.nagad?.enabled ? 'checked' : ''} /> চালু</label>
+            </div>
+            <div class="form-grid">
+              <div><label>নগদ নম্বর</label><input class="inp" id="dp-nagad-num" value="${esc(dp.nagad?.number || '')}" placeholder="018XXXXXXXX" style="margin:0;" /></div>
+              <div><label>অ্যাকাউন্টের ধরন</label><select class="inp" id="dp-nagad-type" style="margin:0;"><option value="Personal" ${dp.nagad?.type === 'Personal' ? 'selected' : ''}>Personal</option><option value="Merchant" ${dp.nagad?.type === 'Merchant' ? 'selected' : ''}>Merchant</option></select></div>
+            </div>
+          </div>
+
+          <div class="box-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>ব্যাংক অ্যাকাউন্ট</strong>
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" id="dp-bank-en" ${dp.bank?.enabled ? 'checked' : ''} /> চালু</label>
+            </div>
+            <div class="form-grid">
+              <div><label>ব্যাংকের নাম</label><input class="inp" id="dp-bank-name" value="${esc(dp.bank?.bankName || '')}" placeholder="Dutch-Bangla Bank" style="margin:0;" /></div>
+              <div><label>হিসাবের নাম</label><input class="inp" id="dp-bank-acc-name" value="${esc(dp.bank?.accountName || '')}" placeholder="Al Musafirun Foundation" style="margin:0;" /></div>
+            </div>
+            <div class="form-grid" style="margin-top:8px;">
+              <div><label>অ্যাকাউন্ট নম্বর</label><input class="inp" id="dp-bank-acc-num" value="${esc(dp.bank?.accountNumber || '')}" placeholder="0000-000000" style="margin:0;" /></div>
+              <div><label>শাখা (Branch)</label><input class="inp" id="dp-bank-branch" value="${esc(dp.bank?.branch || '')}" placeholder="ঢাকা" style="margin:0;" /></div>
+            </div>
+            <div style="margin-top:8px;"><label>রাউটিং নম্বর (ঐচ্ছিক)</label><input class="inp" id="dp-bank-routing" value="${esc(dp.bank?.routing || '')}" placeholder="যেমন: 090261234" style="margin:0;" /></div>
+          </div>
+
+          <div class="box-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>ক্যাশ জমা নির্দেশনা</strong>
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" id="dp-cash-en" ${dp.cash?.enabled ? 'checked' : ''} /> চালু</label>
+            </div>
+            <div><label>নির্দেশনা</label><input class="inp" id="dp-cash-note" value="${esc(dp.cash?.note || '')}" placeholder="সরাসরি ফাউন্ডেশন প্রতিনিধি বা অফিসে জমা দিন" style="margin:0;" /></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-green" onclick="saveDonationPayments()">ডোনেশন সেটিংস সেভ করুন</button>
+            <button type="button" class="btn btn-ghost" onclick="resetDonationPayments()">ডিফল্ট রিসেট</button>
+          </div>
+        `;
       } else if (tab === 'users') {
         const q = (document.getElementById('adm-user-q')?.value || '').trim().toLowerCase();
         const filtered = DB.users.filter(u => !q || (u.name || '').toLowerCase().includes(q) || (u.phone || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q) || (u.role || '').toLowerCase().includes(q));
