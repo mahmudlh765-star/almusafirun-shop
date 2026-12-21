@@ -377,6 +377,7 @@
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-gallery').click()">🖼️ গ্যালারি</button>
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-camera').click()">📷 ছবি</button>
                 <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('f-post-video-cam').click()">🎥 ভিডিও</button>
+                <span class="hidden" id="media-rule-note">নিয়ম: ছবি অটো-কম্প্রেস হবে, ভিডিও সর্বোচ্চ ১০ MB।</span>
               </div>
               <button type="button" class="btn btn-sm" id="post-submit-btn" onclick="addPost()">পোস্ট করুন</button>
             </div>
@@ -715,7 +716,7 @@
     const seed = () => ({
       user: null,
       adminPin: 'Admin@2026',
-      appSettings: { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '' },
+      appSettings: { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '', maxVideoMb: 10 },
       users: [
         { name: 'আল মুসাফিরুন শপ', phone: '01711111111', email: 'shop@almusafirun.bd', address: 'ঢাকা', gps: null, avatar: '', cover: '', pass: 'Shop@2026', role: 'vendor', vendorApproved: true, status: 'ACTIVE', shop: 'আল মুসাফিরুন পার্সোনাল শপ', payType: 'বিকাশ', payAcc: '01711111111', rentUntil: Date.now() + 365 * 864e5, isFreeRent: false, contractSigned: true, contractAt: '2026-01-01' },
         { name: 'সাধারণ ক্রেতা', phone: '01722222222', email: 'buyer@almusafirun.bd', address: 'মিরপুর, ঢাকা', gps: null, avatar: '', cover: '', pass: 'Buyer@2026', role: 'customer', vendorApproved: false, status: 'ACTIVE', shop: '', payType: '', payAcc: '', rentUntil: 0, isFreeRent: false, contractSigned: false, contractAt: '' }
@@ -735,8 +736,14 @@
     });
 
     let DB = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
-    if (!DB.appSettings) DB.appSettings = { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '' };
+    if (!DB.appSettings) DB.appSettings = { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '', maxVideoMb: 10 };
+    if (typeof DB.appSettings.maxVideoMb !== 'number' || DB.appSettings.maxVideoMb <= 0) DB.appSettings.maxVideoMb = 10;
     ['stories', 'renewals', 'donations', 'notifications', 'inquiries'].forEach(k => { if (!DB[k]) DB[k] = []; });
+
+    const getMaxVideoMb = () => {
+      const v = Number(DB?.appSettings?.maxVideoMb);
+      return Number.isFinite(v) && v > 0 ? v : 10;
+    };
 
     const save = () => {
       try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; }
@@ -972,12 +979,13 @@
       r.readAsDataURL(f);
     }
 
-    function readMediaFile(e, cb, maxMb = 6) {
+    function readMediaFile(e, cb, maxMb = getMaxVideoMb()) {
       const f = e.target.files && e.target.files[0];
       if (!f) return;
+      const limitMb = Number.isFinite(Number(maxMb)) && Number(maxMb) > 0 ? Number(maxMb) : getMaxVideoMb();
       if (f.type && f.type.startsWith('video/')) {
-        if (!CLOUD_CFG.enabled && f.size > maxMb * 1024 * 1024) {
-          alert(`লোকাল মোডে ভিডিও ${maxMb}MB-এর মধ্যে রাখুন।`);
+        if (f.size > limitMb * 1024 * 1024) {
+          alert(`ভিডিও সর্বোচ্চ ${limitMb} MB পর্যন্ত আপলোড করা যাবে। এর বড় ভিডিও গ্রহণ করা হবে না।`);
           e.target.value = '';
           return;
         }
@@ -1106,6 +1114,8 @@
       document.getElementById('tb-brand-name').textContent = s.name || 'আল মুসাফিরুন';
       document.getElementById('auth-brand-title').innerHTML = (s.logo ? `<img src="${s.logo}" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:8px;" />` : '🕌 ') + esc(s.name || 'আল মুসাফিরুন');
       document.getElementById('secret-logo').innerHTML = s.logo ? `<img src="${s.logo}" alt="Logo" />` : 'ম';
+      const ruleNote = document.getElementById('media-rule-note');
+      if (ruleNote) ruleNote.textContent = `নিয়ম: ছবি অটো-কম্প্রেস হবে, ভিডিও সর্বোচ্চ ${getMaxVideoMb()} MB।`;
     }
 
     const ADMIN_OTP_API = 'https://script.google.com/macros/s/AKfycbwxenU_MMyb0Zw6VmRQ7ou820SZgHXK780MezEW-cRExzMZva5Qb8pwcFKHx-VQx4KL/exec';
@@ -2008,7 +2018,7 @@
         `;
       } else if (tab === 'settings') {
         const s = DB.appSettings;
-        box.innerHTML = `<h3 style="margin-bottom:12px;">অ্যাপস সেটিংস</h3><label>অ্যাপের নাম</label><input class="inp" id="cfg-name" value="${esc(s.name)}" /><div class="form-grid"><div><label>ডেলিভারি চার্জ (৳)</label><input class="inp" id="cfg-fee" type="number" value="${Number(s.deliveryFee || 60)}" /></div><div><label>থিম রঙ</label><input class="inp" id="cfg-color" type="color" value="${esc(s.primary || '#0f766e')}" style="height:42px;padding:4px;" /></div></div><label>নতুন লোগো ছবি</label><input type="file" accept="image/*" onchange="pickCompressed(event,u=>DRAFT.logoImg=u,260)" style="margin-bottom:10px;font-size:.84rem;" /><div style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="saveAppSettings()">সেভ করুন</button><button class="btn btn-ghost btn-sm" onclick="resetLogo()">ডিফল্ট লোগো</button></div>`;
+        box.innerHTML = `<h3 style="margin-bottom:12px;">অ্যাপস সেটিংস</h3><label>অ্যাপের নাম</label><input class="inp" id="cfg-name" value="${esc(s.name)}" /><div class="form-grid"><div><label>ডেলিভারি চার্জ (৳)</label><input class="inp" id="cfg-fee" type="number" value="${Number(s.deliveryFee || 60)}" /></div><div><label>সর্বোচ্চ ভিডিও সাইজ (MB)</label><input class="inp" id="cfg-max-video-mb" type="number" min="1" max="200" value="${getMaxVideoMb()}" /></div></div><div class="form-grid"><div><label>থিম রঙ</label><input class="inp" id="cfg-color" type="color" value="${esc(s.primary || '#0f766e')}" style="height:42px;padding:4px;" /></div><div><label>নতুন লোগো ছবি</label><input type="file" accept="image/*" onchange="pickCompressed(event,u=>DRAFT.logoImg=u,260)" style="margin-bottom:10px;font-size:.84rem;" /></div></div><div style="display:flex;gap:8px;"><button class="btn btn-sm" onclick="saveAppSettings()">সেভ করুন</button><button class="btn btn-ghost btn-sm" onclick="resetLogo()">ডিফল্ট লোগো</button></div>`;
       } else if (tab === 'pin') {
         box.innerHTML = `<h3 style="margin-bottom:12px;">লোকাল Admin PIN বদলান</h3><input class="inp" id="adm-new-pin" type="password" placeholder="নতুন স্ট্রং Admin PIN" /><button class="btn btn-sm" onclick="saveAdminPin()">PIN বদলান</button>`;
       }
@@ -2029,7 +2039,7 @@
     }
     function approveRenewal(rid) { const r = DB.renewals.find(x => x.id === rid); if (!r || r.status !== 'Pending') return; const u = DB.users.find(x => x.phone === r.phone); if (!u) return; u.vendorApproved = true; u.rentUntil = Math.max(Date.now(), u.rentUntil || 0) + Number(r.days || 30) * 864e5; r.status = 'Approved'; if (DB.user && DB.user.phone === u.phone) DB.user = { ...u }; save(); pushNotif(u.phone, '🔄 রেনুয়াল কনফার্ম', `আপনার দোকান +${r.days} দিন বাড়ানো হয়েছে।`, 'profile'); renderAdminTab('renewals'); if (DB.user && DB.user.phone === u.phone) initApp(); }
     function toggleFreeRent(phone) { const u = DB.users.find(x => x.phone === phone); if (!u) return; u.isFreeRent = !u.isFreeRent; if (u.isFreeRent) u.vendorApproved = true; if (DB.user && DB.user.phone === phone) DB.user = { ...u }; save(); renderAdminTab('rentals'); renderShop(); if (DB.user && DB.user.phone === phone) initApp(); }
-    function saveAppSettings() { DB.appSettings.name = document.getElementById('cfg-name').value.trim() || 'আল মুসাফিরুন'; DB.appSettings.deliveryFee = Math.max(0, Number(document.getElementById('cfg-fee').value || 0)); DB.appSettings.primary = document.getElementById('cfg-color').value || '#0f766e'; if (DRAFT.logoImg) { DB.appSettings.logo = DRAFT.logoImg; DRAFT.logoImg = ''; } save(); applyBranding(); renderShop(); alert('সেভ হয়েছে।'); }
+    function saveAppSettings() { const maxMb = Math.max(1, Math.min(200, Number(document.getElementById('cfg-max-video-mb')?.value || 10))); DB.appSettings.name = document.getElementById('cfg-name').value.trim() || 'আল মুসাফিরুন'; DB.appSettings.deliveryFee = Math.max(0, Number(document.getElementById('cfg-fee').value || 0)); DB.appSettings.maxVideoMb = maxMb; DB.appSettings.primary = document.getElementById('cfg-color').value || '#0f766e'; if (DRAFT.logoImg) { DB.appSettings.logo = DRAFT.logoImg; DRAFT.logoImg = ''; } save(); applyBranding(); renderShop(); alert('সেভ হয়েছে।'); }
     function resetLogo() { DB.appSettings.logo = ''; DRAFT.logoImg = ''; save(); applyBranding(); alert('ডিফল্ট লোগো ফিরে এসেছে।'); }
     function extendRent(phone, d) { const u = DB.users.find(x => x.phone === phone); if (!u) return; u.vendorApproved = true; u.rentUntil = Math.max(Date.now(), u.rentUntil || 0) + d * 864e5; if (DB.user && DB.user.phone === phone) DB.user = { ...u }; save(); renderAdminTab('rentals'); if (DB.user && DB.user.phone === phone) initApp(); }
     function banUser(phone) { const u = DB.users.find(x => x.phone === phone); if (!u) return; u.status = u.status === 'BANNED' ? 'ACTIVE' : 'BANNED'; save(); renderAdminTab('users'); }
