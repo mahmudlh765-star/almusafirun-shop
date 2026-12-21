@@ -699,8 +699,8 @@
     const OPEN_CMTS = {};
 
     const defaultDonationPayments = () => ({
-      bkash: { enabled: true, label: 'বিকাশ', number: '01711111111', type: 'Personal' },
-      nagad: { enabled: true, label: 'নগদ', number: '01711111111', type: 'Personal' },
+      bkash: { enabled: true, label: 'বিকাশ', number: '01670031712', type: 'Personal' },
+      nagad: { enabled: true, label: 'নগদ', number: '01670031712', type: 'Personal' },
       bank: {
         enabled: true,
         label: 'ব্যাংক',
@@ -727,15 +727,15 @@
       appSettings: { name: 'আল মুসাফিরুন', deliveryFee: 60, primary: '#0f766e', logo: '', maxVideoMb: 10 },
       donationPayments: defaultDonationPayments(),
       users: [
-        { name: 'আল মুসাফিরুন শপ', phone: '01711111111', email: 'shop@almusafirun.bd', address: 'ঢাকা', gps: null, avatar: '', cover: '', pass: 'Shop@2026', role: 'vendor', vendorApproved: true, status: 'ACTIVE', shop: 'আল মুসাফিরুন পার্সোনাল শপ', payType: 'বিকাশ', payAcc: '01711111111', rentUntil: Date.now() + 365 * 864e5, isFreeRent: false, contractSigned: true, contractAt: '2026-01-01' },
+        { name: 'আল মুসাফিরুন শপ', phone: '01670031712', email: 'shop@almusafirun.bd', address: 'ঢাকা', gps: null, avatar: '', cover: '', pass: 'Shop@2026', role: 'vendor', vendorApproved: true, status: 'ACTIVE', shop: 'আল মুসাফিরুন পার্সোনাল শপ', payType: 'বিকাশ', payAcc: '01670031712', rentUntil: Date.now() + 365 * 864e5, isFreeRent: false, contractSigned: true, contractAt: '2026-01-01' },
         { name: 'সাধারণ ক্রেতা', phone: '01722222222', email: 'buyer@almusafirun.bd', address: 'মিরপুর, ঢাকা', gps: null, avatar: '', cover: '', pass: 'Buyer@2026', role: 'customer', vendorApproved: false, status: 'ACTIVE', shop: '', payType: '', payAcc: '', rentUntil: 0, isFreeRent: false, contractSigned: false, contractAt: '' }
       ],
-      stories: [{ id: 1, phone: '01711111111', name: 'আল মুসাফিরুন', avatar: '', text: 'আজকের ডেলিভারি চালু আছে', img: '', bg: 'linear-gradient(135deg,#0f766e,#1877f2)', at: 'আজ' }],
+      stories: [{ id: 1, phone: '01670031712', name: 'আল মুসাফিরুন', avatar: '', text: 'আজকের ডেলিভারি চালু আছে', img: '', bg: 'linear-gradient(135deg,#0f766e,#1877f2)', at: 'আজ' }],
       posts: [
         { id: 2, author: 'আল মুসাফিরুন ফাউন্ডেশন', avatar: '', role: 'foundation', isFoundation: true, text: 'মানবিক সহায়তা ও শিক্ষা তহবিলে আপনার অংশগ্রহণ কাম্য। নিচের ডোনেশন বাটন থেকে সহায়তা করতে পারেন।', img: '', video: '', likes: 12, liked: false, shares: 3, donatedTotal: 0, comments: [] },
         { id: 1, author: 'আল মুসাফিরুন পার্সোনাল শপ', avatar: '', role: 'vendor', isFoundation: false, text: 'আল মুসাফিরুন অনলাইন শপে স্বাগতম। বিকাশ, নগদ বা COD-তে অর্ডার করুন।', img: '', video: '', likes: 4, liked: false, shares: 1, donatedTotal: 0, comments: [] }
       ],
-      products: [{ id: 101, name: 'আত্মশুদ্ধি ও পাথেয় (বই)', price: 350, stock: 20, vendor: 'আল মুসাফিরুন পার্সোনাল শপ', ownerPhone: '01711111111', img: '', video: '', reviews: [] }],
+      products: [{ id: 101, name: 'আত্মশুদ্ধি ও পাথেয় (বই)', price: 350, stock: 20, vendor: 'আল মুসাফিরুন পার্সোনাল শপ', ownerPhone: '01670031712', img: '', video: '', reviews: [] }],
       cart: [],
       orders: [],
       renewals: [],
@@ -1569,7 +1569,7 @@
       save();
       closeModal('donate-modal');
       renderFeed();
-      pushNotif('01711111111', '💛 ডোনেশন ভেরিফিকেশন পেন্ডিং', `${DB.user.name} ${fmt(amt)} (${method}, TxID: ${txid}) — রশিদ ${rec.id}`, 'feed');
+      pushNotif('01670031712', '💛 ডোনেশন ভেরিফিকেশন পেন্ডিং', `${DB.user.name} ${fmt(amt)} (${method}, TxID: ${txid}) — রশিদ ${rec.id}`, 'feed');
       openDonationReceipt(rec.id);
     }
 
@@ -1675,7 +1675,7 @@
       p.reviews = p.reviews || [];
       p.reviews.unshift({ by: DB.user.name, phone: DB.user.phone, rating, note, at: new Date().toLocaleDateString() });
       save();
-      pushNotif(p.ownerPhone || '01711111111', '⭐ নতুন পণ্য রিভিউ', `${p.name}-এ ${DB.user.name} ★${rating} রিভিউ দিয়েছেন`, 'shop');
+      pushNotif(p.ownerPhone || '01670031712', '⭐ নতুন পণ্য রিভিউ', `${p.name}-এ ${DB.user.name} ★${rating} রিভিউ দিয়েছেন`, 'shop');
       openProductDetail(id);
       renderShop();
     }
@@ -1684,7 +1684,7 @@
       const p = DB.products.find(x => x.id === productId);
       if (!p || !DB.user) return;
       DRAFT.msgProductId = productId;
-      const sellerPhone = p.ownerPhone || '01711111111';
+      const sellerPhone = p.ownerPhone || '01670031712';
       document.getElementById('sm-title').textContent = `💬 ${p.vendor || 'সেলার'}-কে মেসেজ`;
       document.getElementById('sm-sub').textContent = `পণ্য: ${p.name} (${fmt(p.price)})`;
       const hist = DB.inquiries.filter(m => m.productId === productId && (m.fromPhone === DB.user.phone || m.toPhone === DB.user.phone));
@@ -1700,7 +1700,7 @@
       if (!p || !DB.user) return;
       const text = (document.getElementById('sm-text')?.value || '').trim();
       if (!text) return alert('মেসেজ লিখুন।');
-      const sellerPhone = p.ownerPhone || '01711111111';
+      const sellerPhone = p.ownerPhone || '01670031712';
       DB.inquiries.unshift({
         id: 'INQ-' + Date.now(),
         productId: p.id, productName: p.name,
@@ -1733,7 +1733,7 @@
       const box = document.getElementById('checkout-pay-box');
       if (method === 'COD (ক্যাশ অন ডেলিভারি)' || !DB.cart.length) { box.classList.add('hidden'); return; }
       const seller = DB.users.find(u => u.phone === DB.cart[0].ownerPhone) || {};
-      const acc = seller.payAcc || '01711111111';
+      const acc = seller.payAcc || '01670031712';
       const fee = Number(DB.appSettings.deliveryFee || 60);
       const total = DB.cart.reduce((s, x) => s + x.price * x.qty, 0) + fee;
       box.classList.remove('hidden');
@@ -1816,14 +1816,14 @@
         id: 'INV-' + Math.floor(100000 + Math.random() * 900000),
         buyerPhone: DB.user.phone, buyerName: DB.user.name, address: addr, pay, txid,
         paid: false, paidAt: '', sellerPhone: first.ownerPhone, sellerName: first.vendor,
-        sellerPay: `${sellerUser.payType || 'বিকাশ'} (${sellerUser.payAcc || '01711111111'})`,
+        sellerPay: `${sellerUser.payType || 'বিকাশ'} (${sellerUser.payAcc || '01670031712'})`,
         items: DB.cart.map(x => ({ id: x.id, name: x.name, price: x.price, qty: x.qty })),
         subtotal: sub, fee, total, stage: 'Pending', courier: '', tracking: '', proofImg: '',
         received: false, buyerStatusNote: '', review: null, at: new Date().toLocaleString()
       };
       const orderItemsText = DB.cart.map(x => `${x.name} x${x.qty}`).join(', ');
       DB.orders.unshift(ord); DB.cart = []; document.getElementById('pay-txid').value = ''; save();
-      pushNotif(ord.sellerPhone || '01711111111', '📦 নতুন অর্ডার', `${ord.buyerName} থেকে ${fmt(total)} টাকার অর্ডার (${ord.id})`, 'orders');
+      pushNotif(ord.sellerPhone || '01670031712', '📦 নতুন অর্ডার', `${ord.buyerName} থেকে ${fmt(total)} টাকার অর্ডার (${ord.id})`, 'orders');
       pushNotif(ord.buyerPhone, '✅ অর্ডার গৃহীত', `আপনার চালান ${ord.id} তৈরি হয়েছে।`, 'orders');
       renderShop(); renderOrders(); renderProfileTracking(); switchView('orders'); openInvoiceDoc(ord.id);
       sendOrderToSheet({ id: ord.id, name: ord.buyerName, phone: ord.buyerPhone, address: ord.address, items: orderItemsText, total, note: `${pay}${txid ? ' | TxID: ' + txid : ''}` });
@@ -1903,7 +1903,7 @@
       document.getElementById('orders-list').innerHTML = list.length ? list.map(o => `<div class="box-row"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong>চালান: ${esc(o.id)}</strong><div><span class="pill ${o.paid ? 'pill-ok' : 'pill-ord'}">${o.paid ? 'Paid ✓' : 'Unpaid'}</span> <span class="pill ${o.stage === 'Delivered' ? 'pill-ok' : 'pill-ord'}">${esc(o.stage)}</span></div></div>${renderStepper(o.stage)}<div style="font-size:.84rem;color:var(--muted);margin:4px 0;">ক্রেতা: <b>${esc(o.buyerName)}</b> (${esc(o.buyerPhone)}) • ঠিকানা: ${esc(o.address)}<br/>দোকান: ${esc(o.sellerName)} • পেমেন্ট: ${esc(o.pay)} ${o.txid ? `(${esc(o.txid)})` : ''} • কুরিয়ার: ${esc(o.courier || 'নেই')} • ট্র্যাকিং: ${esc(o.tracking || 'পেন্ডিং')}</div><div style="font-size:.82rem;color:var(--primary);">বিক্রেতার হিসাব: ${esc(o.sellerPay)}</div>${o.buyerStatusNote ? `<div style="font-size:.82rem;color:#166534;margin-top:4px;">ক্রেতার স্ট্যাটাস: ${esc(o.buyerStatusNote)}</div>` : ''}${o.proofImg ? `<img class="proof-img" src="${o.proofImg}" alt="Delivery Proof" />` : ''}<div style="margin-top:6px;"><strong>মোট: ${fmt(o.total)}</strong></div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">${ORDER_TAB === 'mine' && o.stage === 'Pending' ? `<button class="btn btn-danger btn-sm" onclick="cancelOrder('${o.id}')">বাতিল</button>` : ''}${ORDER_TAB === 'vendor' && !o.paid ? `<button class="btn btn-green btn-sm" onclick="confirmOrderPayment('${o.id}')">✓ পেমেন্ট কনফার্ম</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="openInvoiceDoc('${o.id}')">🧾 রশিদ</button></div>${ORDER_TAB === 'vendor' && o.stage !== 'Cancelled' ? renderShippingControls(o) : ''}${ORDER_TAB === 'mine' && o.stage !== 'Cancelled' && !o.received ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><input class="inp" id="buyer-note-${o.id}" placeholder="পণ্য পাওয়ার স্ট্যাটাস নোট (ঐচ্ছিক)" style="flex:1;min-width:180px;margin:0;" /><button class="btn btn-green btn-sm" onclick="confirmReceived('${o.id}')">পণ্য পেয়েছি</button></div>` : ''}${ORDER_TAB === 'mine' && o.received && !o.review ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"><select class="inp" id="rev-r-${o.id}" style="width:110px;margin:0;"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select><input class="inp" id="rev-t-${o.id}" placeholder="রিভিউ লিখুন..." style="flex:1;min-width:160px;margin:0;" /><button class="btn btn-sm" onclick="submitReview('${o.id}')">রিভিউ দিন</button></div>` : ''}${o.review ? `<div style="margin-top:8px;font-size:.82rem;color:#166534;">★ ${o.review.rating}/5 — ${esc(o.review.note || 'ধন্যবাদ')}</div>` : ''}</div>`).join('') : '<div style="color:var(--muted);">কোনো অর্ডার নেই।</div>';
     }
 
-    function submitRenewalRequest() { const u = DB.user; if (!document.getElementById('ed-contract-agree').checked) return alert('আগে চুক্তিপত্রের শর্তে টিক দিন।'); const days = Math.max(1, Number(document.getElementById('ren-days').value || 30)), amount = Math.max(0, Number(document.getElementById('ren-amount').value || 0)), txid = document.getElementById('ren-txid').value.trim(); u.contractSigned = true; u.contractAt = new Date().toLocaleDateString(); DB.renewals.unshift({ id: 'RN-' + Math.floor(1000 + Math.random() * 9000), phone: u.phone, shop: u.shop || u.name, days, amount, txid, status: 'Pending', at: new Date().toLocaleString() }); const i = DB.users.findIndex(x => x.phone === u.phone); if (i >= 0) DB.users[i] = u; document.getElementById('ren-txid').value = ''; save(); pushNotif('01711111111', '🔄 রেনুয়াল রিকোয়েস্ট', `${u.shop || u.name} +${days} দিনের রেনুয়াল পাঠিয়েছেন।`, 'profile'); initApp(); alert('রেনুয়াল রিকোয়েস্ট পাঠানো হয়েছে।'); }
+    function submitRenewalRequest() { const u = DB.user; if (!document.getElementById('ed-contract-agree').checked) return alert('আগে চুক্তিপত্রের শর্তে টিক দিন।'); const days = Math.max(1, Number(document.getElementById('ren-days').value || 30)), amount = Math.max(0, Number(document.getElementById('ren-amount').value || 0)), txid = document.getElementById('ren-txid').value.trim(); u.contractSigned = true; u.contractAt = new Date().toLocaleDateString(); DB.renewals.unshift({ id: 'RN-' + Math.floor(1000 + Math.random() * 9000), phone: u.phone, shop: u.shop || u.name, days, amount, txid, status: 'Pending', at: new Date().toLocaleString() }); const i = DB.users.findIndex(x => x.phone === u.phone); if (i >= 0) DB.users[i] = u; document.getElementById('ren-txid').value = ''; save(); pushNotif('01670031712', '🔄 রেনুয়াল রিকোয়েস্ট', `${u.shop || u.name} +${days} দিনের রেনুয়াল পাঠিয়েছেন।`, 'profile'); initApp(); alert('রেনুয়াল রিকোয়েস্ট পাঠানো হয়েছে।'); }
     function saveProfile() { const u = DB.user; u.name = document.getElementById('ed-name').value.trim() || u.name; u.phone = document.getElementById('ed-phone').value.trim() || u.phone; u.address = document.getElementById('ed-addr').value.trim(); if (DRAFT.edAv === '__CLEAR__') u.avatar = ''; else if (DRAFT.edAv) u.avatar = DRAFT.edAv; if (DRAFT.edCv === '__CLEAR__') u.cover = ''; else if (DRAFT.edCv) u.cover = DRAFT.edCv; if (u.role === 'vendor') { u.shop = document.getElementById('ed-shop').value.trim() || u.shop; u.payType = document.getElementById('ed-pay-type').value; u.payAcc = document.getElementById('ed-pay-acc').value.trim(); u.contractSigned = document.getElementById('ed-contract-agree').checked; if (u.contractSigned && !u.contractAt) u.contractAt = new Date().toLocaleDateString(); } const i = DB.users.findIndex(x => x.phone === u.phone); if (i >= 0) DB.users[i] = u; localStorage.setItem(SESSION_KEY, u.phone); save(); initApp(); alert('প্রোফাইল সেভ হয়েছে।'); }
     function openPwdModal() { ['old-pwd', 'new-pwd'].forEach(id => document.getElementById(id).value = ''); document.getElementById('new-pwd-hint').textContent = ''; openModal('pwd-modal'); }
     function changePassword() { const o = document.getElementById('old-pwd').value, n = document.getElementById('new-pwd').value; if (o !== DB.user.pass) return alert('বর্তমান পাসওয়ার্ড ভুল।'); if (!isStrong(n)) return alert('স্ট্রং পাসওয়ার্ড দিন।'); DB.user.pass = n; const i = DB.users.findIndex(x => x.phone === DB.user.phone); if (i >= 0) DB.users[i].pass = n; save(); closeModal('pwd-modal'); alert('পাসওয়ার্ড বদলানো হয়েছে।'); }
@@ -2010,7 +2010,7 @@
       } else if (tab === 'renewals') {
         box.innerHTML = '<h3 style="margin-bottom:12px;">রেনুয়াল রিকোয়েস্ট</h3>' + (DB.renewals.length ? DB.renewals.map(r => `<div class="box-row"><strong>${esc(r.id)} • ${esc(r.shop)}</strong> <span class="pill ${r.status === 'Approved' ? 'pill-ok' : 'pill-ord'}">${esc(r.status)}</span><div style="font-size:.83rem;color:var(--muted);margin:4px 0;">+${r.days} দিন • ${fmt(r.amount)} • TxID: ${esc(r.txid || 'নেই')} • ${esc(r.at)}</div>${r.status === 'Pending' ? `<button class="btn btn-green btn-sm" onclick="approveRenewal('${r.id}')">কনফার্ম ও মেয়াদ বাড়ান</button>` : ''}</div>`).join('') : '<div style="color:var(--muted);">কোনো রেনুয়াল রিকোয়েস্ট নেই।</div>');
       } else if (tab === 'personal_orders') {
-        const list = DB.orders.filter(o => o.sellerPhone === '01711111111');
+        const list = DB.orders.filter(o => o.sellerPhone === '01670031712');
         box.innerHTML = '<h3 style="margin-bottom:12px;">পার্সোনাল শপ অর্ডার</h3>' + (list.length ? list.map(o => `<div class="box-row"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><strong>${esc(o.id)}</strong><div><span class="pill ${o.paid ? 'pill-ok' : 'pill-ord'}">${o.paid ? 'Paid ✓' : 'Unpaid'}</span> <span class="pill pill-ord">${esc(o.stage)}</span></div></div><div style="font-size:.83rem;color:var(--muted);margin:4px 0;">ক্রেতা: <b>${esc(o.buyerName)}</b> (${esc(o.buyerPhone)}) • ${fmt(o.total)} • TxID: ${esc(o.txid || 'নেই')} • কুরিয়ার: ${esc(o.courier || 'নেই')} • ট্র্যাকিং: ${esc(o.tracking || 'নেই')}</div>${o.proofImg ? `<img class="proof-img" src="${o.proofImg}" alt="Proof" />` : ''}${renderShippingControls(o)}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">${!o.paid ? `<button class="btn btn-green btn-sm" onclick="confirmOrderPayment('${o.id}')">✓ পেমেন্ট কনফার্ম</button>` : ''}<button class="btn btn-ghost btn-sm" onclick="openInvoiceDoc('${o.id}')">🧾 রশিদ</button></div></div>`).join('') : '<div style="color:var(--muted);">পার্সোনাল শপের অর্ডার নেই।</div>');
       } else if (tab === 'donations') {
         const q = (document.getElementById('adm-don-q')?.value || '').trim().toLowerCase();
@@ -2141,8 +2141,8 @@
         `;
       } else if (tab === 'personal') {
         DRAFT.admProdImg = ''; DRAFT.admProdVideo = ''; DRAFT.admProdName = '';
-        const myProds = DB.products.filter(p => p.ownerPhone === '01711111111');
-        const rentalProds = DB.products.filter(p => p.ownerPhone !== '01711111111');
+        const myProds = DB.products.filter(p => p.ownerPhone === '01670031712');
+        const rentalProds = DB.products.filter(p => p.ownerPhone !== '01670031712');
         const listToShow = ADM_SHOP_SUBTAB === 'rental' ? rentalProds : myProds;
         box.innerHTML = `
           <h3 style="margin-bottom:10px;">শপ পণ্য নিয়ন্ত্রণ</h3>
@@ -2183,7 +2183,7 @@
                 <div style="display:flex;gap:10px;align-items:center;">
                   ${p.video ? `<video src="${p.video}" style="width:68px;height:68px;object-fit:cover;border-radius:8px;background:#0f172a;" muted playsinline></video>` : (p.img ? `<img src="${p.img}" style="width:68px;height:68px;object-fit:cover;border-radius:8px;" alt="" />` : `<div style="width:68px;height:68px;border-radius:8px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;">🛍️</div>`)}
                   <div>
-                    <strong>${esc(p.name)}</strong> <span class="pill ${p.ownerPhone === '01711111111' ? 'pill-ok' : 'pill-ord'}">${p.ownerPhone === '01711111111' ? 'পার্সোনাল' : 'রেন্টাল'}</span>
+                    <strong>${esc(p.name)}</strong> <span class="pill ${p.ownerPhone === '01670031712' ? 'pill-ok' : 'pill-ord'}">${p.ownerPhone === '01670031712' ? 'পার্সোনাল' : 'রেন্টাল'}</span>
                     <div style="font-size:.82rem;color:var(--muted);">দোকান: ${esc(p.vendor || '')} • দাম: ${fmt(p.price)} • স্টক: ${p.stock}</div>
                   </div>
                 </div>
@@ -2223,7 +2223,7 @@
     function extendRent(phone, d) { const u = DB.users.find(x => x.phone === phone); if (!u) return; u.vendorApproved = true; u.rentUntil = Math.max(Date.now(), u.rentUntil || 0) + d * 864e5; if (DB.user && DB.user.phone === phone) DB.user = { ...u }; save(); renderAdminTab('rentals'); if (DB.user && DB.user.phone === phone) initApp(); }
     function banUser(phone) { const u = DB.users.find(x => x.phone === phone); if (!u) return; u.status = u.status === 'BANNED' ? 'ACTIVE' : 'BANNED'; save(); renderAdminTab('users'); }
     function delPost(id) { DB.posts = DB.posts.filter(p => p.id !== id); save(); renderAdminTab('posts'); renderFeed(); }
-    async function addPersonalProd() { const n = document.getElementById('adm-p-name').value.trim(), p = Number(document.getElementById('adm-p-price').value || 0), st = Math.max(1, Number(document.getElementById('adm-p-stock')?.value || 50)); if (!n || p <= 0) return alert('পণ্যের নাম ও সঠিক দাম দিন।'); try { const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : ''; const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : ''; DB.products.unshift({ id: Date.now(), name: n, price: p, stock: st, vendor: 'আল মুসাফিরুন পার্সোনাল শপ', ownerPhone: '01711111111', img: imgUrl, video: vidUrl, reviews: [] }); save(); renderShop(); renderAdminTab('personal'); alert('পার্সোনাল শপে যুক্ত হয়েছে।'); } catch (err) { alert(err.message || 'পণ্য যোগ করতে সমস্যা হয়েছে।'); } }
+    async function addPersonalProd() { const n = document.getElementById('adm-p-name').value.trim(), p = Number(document.getElementById('adm-p-price').value || 0), st = Math.max(1, Number(document.getElementById('adm-p-stock')?.value || 50)); if (!n || p <= 0) return alert('পণ্যের নাম ও সঠিক দাম দিন।'); try { const imgUrl = DRAFT.admProdImg ? await uploadMediaIfCloud(DRAFT.admProdImg) : ''; const vidUrl = DRAFT.admProdVideo ? await uploadMediaIfCloud(DRAFT.admProdVideo) : ''; DB.products.unshift({ id: Date.now(), name: n, price: p, stock: st, vendor: 'আল মুসাফিরুন পার্সোনাল শপ', ownerPhone: '01670031712', img: imgUrl, video: vidUrl, reviews: [] }); save(); renderShop(); renderAdminTab('personal'); alert('পার্সোনাল শপে যুক্ত হয়েছে।'); } catch (err) { alert(err.message || 'পণ্য যোগ করতে সমস্যা হয়েছে।'); } }
     function saveAdminPin() { const p = document.getElementById('adm-new-pin').value; if (!isStrong(p)) return alert('স্ট্রং PIN দিন।'); DB.adminPin = p; save(); alert('Admin PIN আপডেট হয়েছে।'); }
 
     (function setupPWA() {
