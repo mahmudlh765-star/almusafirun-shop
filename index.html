@@ -1438,7 +1438,7 @@
             ${renderMediaBlock(p)}
             <div class="post-meta">
               <span>👍 ${p.likes || 0} • 💬 ${cmts.length} • ↗️ ${p.shares || 0}</span>
-              ${p.isFoundation ? `<span>💛 ${getVerifiedDonorCount(p.id)} জন ডোনার</span>` : ''}
+              ${p.isFoundation ? `<span>💛 ${getVerifiedDonorCount(p.id)}</span>` : ''}
             </div>
             <div class="post-btns">
               <button class="p-btn ${p.liked ? 'active' : ''}" onclick="toggleLike(${p.id})">👍 লাইক</button>
