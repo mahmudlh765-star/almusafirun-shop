@@ -35,6 +35,16 @@
     .auth-sub { font-size: 1.18rem; line-height: 1.45; color: var(--muted); }
     .auth-card { background: var(--surface); border-radius: 14px; padding: 22px; box-shadow: var(--shadow-lg); border: 1px solid var(--line); }
 
+    .install-box { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--line); }
+    .install-box-title { font-size: 0.82rem; font-weight: 800; color: var(--ink); text-align: center; margin-bottom: 9px; }
+    .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-install-and { background: #16a34a; color: #fff; border: none; border-radius: 10px; padding: 10px 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity .15s; }
+    .btn-install-and:hover { opacity: 0.92; }
+    .btn-install-ios { background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 10px 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity .15s; }
+    .btn-install-ios:hover { opacity: 0.92; }
+    .ios-step { display: flex; align-items: flex-start; gap: 10px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; font-size: 0.88rem; }
+    .ios-num { width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; font-size: 0.82rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
     .inp { width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: 0.94rem; margin-bottom: 10px; background: #fff; }
     .inp:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
     .btn { border: none; border-radius: 9px; padding: 9px 14px; font-weight: 700; font-size: 0.86rem; cursor: pointer; background: var(--primary); color: #fff; }
@@ -255,6 +265,28 @@
         <div style="text-align:center;">
           <button class="btn btn-green" onclick="openRegModal()">নতুন অ্যাকাউন্ট (সাধারণ / উদ্যোক্তা)</button>
         </div>
+
+        <div class="install-box">
+          <div class="install-box-title">📲 ফোনে অ্যাপ হিসেবে ইনস্টল করুন</div>
+          <div class="install-grid">
+            <button type="button" class="btn-install-and" onclick="installAndroidApp()">🤖 Android ইনস্টল</button>
+            <button type="button" class="btn-install-ios" onclick="openIosInstallGuide()">🍎 iPhone ইনস্টল</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Install Guide Modal -->
+  <div id="ios-install-modal" class="modal-bg hidden" onclick="if(event.target===this) closeModal('ios-install-modal')">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head"><strong>🍎 iPhone / iPad-এ ইনস্টল</strong><button class="icon-circle" onclick="closeModal('ios-install-modal')">✕</button></div>
+      <div class="modal-body">
+        <p style="font-size:.88rem;color:var(--muted);margin-bottom:12px;">iPhone-এ সরাসরি পপ-আপ কাজ করে না, তাই Safari ব্রাউজার থেকে মাত্র ৩ ধাপে হোম স্ক্রিনে ইনস্টল করুন:</p>
+        <div class="ios-step"><div class="ios-num">১</div><div>নিচের <strong>Share (↑)</strong> আইকনে চাপুন।</div></div>
+        <div class="ios-step"><div class="ios-num">২</div><div>নিচে স্ক্রোল করে <strong>Add to Home Screen</strong> নির্বাচন করুন।</div></div>
+        <div class="ios-step"><div class="ios-num">৩</div><div>উপরের ডানদিকে <strong>Add</strong> চাপলেই অ্যাপ আইকন চলে আসবে।</div></div>
+        <button type="button" class="btn btn-block" style="margin-top:8px;" onclick="closeModal('ios-install-modal')">বুঝেছি</button>
       </div>
     </div>
   </div>
@@ -572,7 +604,7 @@
       <input class="inp hidden" id="admin-otp-inp" type="text" inputmode="numeric" maxlength="6" placeholder="ইমেইল OTP কোড" />
       <div style="display:flex;gap:8px;">
         <button class="btn btn-block" id="admin-unlock-btn" onclick="unlockAdmin()">OTP পাঠান</button>
-        <button type="button" class="btn btn-ghost hidden" id="admin-resend-btn" onclick="resendAdminOtp()">আবার পাঠান</button>
+        <button class="btn btn-ghost hidden" id="admin-resend-btn" onclick="resendAdminOtp()">আবার পাঠান</button>
       </div>
       <div id="admin-err" style="color:var(--danger);font-size:.85rem;margin-top:8px;"></div>
     </div>
@@ -719,7 +751,27 @@
     let ADM_SHOP_SUBTAB = 'personal';
     let POST_LIMIT = 15;
     let OPEN_POST_MENU_ID = null;
+    let DEFERRED_INSTALL_PROMPT = null;
     const OPEN_CMTS = {};
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      DEFERRED_INSTALL_PROMPT = e;
+    });
+
+    async function installAndroidApp() {
+      if (DEFERRED_INSTALL_PROMPT) {
+        DEFERRED_INSTALL_PROMPT.prompt();
+        await DEFERRED_INSTALL_PROMPT.userChoice.catch(() => null);
+        DEFERRED_INSTALL_PROMPT = null;
+        return;
+      }
+      alert('Android-এ ইনস্টল করতে Chrome ব্রাউজারের উপরের মেনু (⋮) থেকে "Install app" বা "Add to Home screen" চাপুন। (অ্যাপটি আগে থেকেই ইনস্টল থাকলে হোম স্ক্রিনে দেখুন।)');
+    }
+
+    function openIosInstallGuide() {
+      openModal('ios-install-modal');
+    }
 
     const defaultDonationPayments = () => ({
       bkash: { enabled: true, label: 'বিকাশ', number: PRIMARY_SHOP_PHONE, type: 'Personal' },
